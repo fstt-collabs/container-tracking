@@ -1,0 +1,11 @@
+{
+  "name": "Container Tracking",
+  "dockerComposeFile": "../compose.yaml",
+  "service": "dev",
+  "runServices": ["chain", "db", "api", "web", "dev"],
+  "workspaceFolder": "/workspace",
+  "remoteUser": "dev",
+  "updateRemoteUserUID": false,
+  "overrideCommand": false,
+  "shutdownAction": "stopCompose"
+}

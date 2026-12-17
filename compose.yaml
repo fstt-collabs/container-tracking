@@ -1,0 +1,117 @@
+name: container-tracking
+
+x-foundry-image: &foundry-image ghcr.io/foundry-rs/foundry:v1.3.6
+x-database-url: &database-url postgres://container_tracking:container_tracking@db:5432/container_tracking?sslmode=disable
+
+x-build-args: &build-args
+  GO_IMAGE: golang:1.25.5-bookworm
+  NODE_IMAGE: node:26.15.0-bookworm-slim
+  FOUNDRY_IMAGE: *foundry-image
+  HOST_UID: ${HOST_UID:-1000}
+  HOST_GID: ${HOST_GID:-1000}
+
+services:
+  chain:
+    image: *foundry-image
+    entrypoint: ["anvil"]
+    command: ["--host", "0.0.0.0", "--chain-id", "31337"]
+    ports:
+      - "127.0.0.1:${RPC_PORT:-8545}:8545"
+    healthcheck:
+      test: ["CMD", "cast", "chain-id", "--rpc-url", "http://127.0.0.1:8545"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  db:
+    image: postgres:19.0-alpine3.24
+    environment:
+      POSTGRES_DB: container_tracking
+      POSTGRES_USER: container_tracking
+      POSTGRES_PASSWORD: container_tracking
+    volumes:
+      - postgres-19-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "container_tracking", "-d", "container_tracking"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: api
+      args: *build-args
+    init: true
+    working_dir: /workspace/apps/api
+    command: ["air", "-c", ".air.toml"]
+    environment:
+      CHAIN_RPC_URL: http://chain:8545
+      DATABASE_URL: *database-url
+    volumes:
+      - ./apps/api:/workspace/apps/api:z
+      - go-build:/home/dev/.cache/go-build
+      - go-mod:/home/dev/go/pkg/mod
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 45s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: web
+      args: *build-args
+    init: true
+    working_dir: /workspace/apps/web
+    command: ["sh", "-c", "npm ci && exec npm run dev"]
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8080
+    volumes:
+      - ./apps/web:/workspace/apps/web:z
+      - node-modules:/workspace/apps/web/node_modules
+      - npm-cache:/home/dev/.npm
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:5173"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(response => { if (!response.ok) process.exitCode = 1 })"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 45s
+
+  dev:
+    profiles: ["dev"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: dev
+      args: *build-args
+    init: true
+    working_dir: /workspace
+    command: ["sleep", "infinity"]
+    environment:
+      ETH_RPC_URL: http://chain:8545
+      CHAIN_RPC_URL: http://chain:8545
+      DATABASE_URL: *database-url
+    volumes:
+      - .:/workspace:z
+      - node-modules:/workspace/apps/web/node_modules
+      - npm-cache:/home/dev/.npm
+      - go-build:/home/dev/.cache/go-build
+      - go-mod:/home/dev/go/pkg/mod
+      - foundry-cache:/home/dev/.foundry
+      - solc-cache:/home/dev/.svm
+
+volumes:
+  postgres-19-data:
+  node-modules:
+  npm-cache:
+  go-build:
+  go-mod:
+  foundry-cache:
+  solc-cache:
