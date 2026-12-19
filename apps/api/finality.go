@@ -145,11 +145,12 @@ func (a *finalityAPI) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	json.NewEncoder(w).Encode(struct {
-		Finalized  consensus.Block `json:"finalized"`
-		Validators []string        `json:"validators"`
-		Quorum     int             `json:"quorum"`
-		Outcome    string          `json:"outcome,omitempty"`
-	}{a.sim.Finalized(), a.sim.Ports(), a.sim.Quorum(), outcome})
+		Finalized   consensus.Block        `json:"finalized"`
+		Validators  []string               `json:"validators"`
+		Quorum      int                    `json:"quorum"`
+		Outcome     string                 `json:"outcome,omitempty"`
+		Certificate *consensus.Certificate `json:"certificate,omitempty"`
+	}{a.sim.Finalized(), a.sim.Ports(), a.sim.Quorum(), outcome, a.sim.Certificate()})
 }
 
 func decodeFinalityInput(w http.ResponseWriter, r *http.Request, dest any) bool {

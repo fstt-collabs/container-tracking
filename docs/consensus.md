@@ -41,7 +41,9 @@ This setup demonstrates the consensus rules locally. It does not claim decentral
 
 ## Preliminary implementation
 
-The simulator currently models a single candidate per round. Every online member votes for a valid candidate that extends the last finalized block. Finalization needs more than two thirds of the active set; an approved membership change applies to the next block. The simulator uses port names as stand-ins for validator keys. Conflicting proposals, signed votes, and message delivery are future protocol work.
+The simulator records explicit proposals and votes. Each active validator can vote once per height for a proposal that extends the last finalized block. A proposal binds the Anvil block to its optional membership change, so votes for different changes do not combine. More than two thirds of the active set must vote for the same proposal. The simulator records the finalizing quorum and applies an approved membership change starting with the next block.
+
+The API's normal round driver delivers one proposal to online validators. Tests also submit competing proposals and deliver votes selectively. The simulator uses port names as stand-ins for validator keys. It does not model signed messages or recover from a permanent split vote: if enough validators commit to different proposals, that height can stall. A network protocol would need a round-change and recovery design before claiming liveness under those conditions.
 
 The API keeps simulation state in memory. An API restart or a detected Anvil history reset starts again from the seed set. Set `CONSENSUS_SEED_PORTS` in the API environment to override the default `north-port,south-port,west-port`. No UI or database migration is needed.
 
