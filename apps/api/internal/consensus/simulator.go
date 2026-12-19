@@ -31,14 +31,28 @@ type Certificate struct {
 	Validators []string `json:"validators"`
 	Voters     []string `json:"voters"`
 	Quorum     int      `json:"quorum"`
+	Observer   string   `json:"observer"`
+}
+
+type validator struct {
+	online    bool
+	proposals map[Proposal]struct{}
+	vote      *Proposal
+	received  map[Proposal]map[string]struct{}
+}
+
+func newValidator() *validator {
+	return &validator{
+		online: true, proposals: make(map[Proposal]struct{}),
+		received: make(map[Proposal]map[string]struct{}),
+	}
 }
 
 type Simulator struct {
-	ports     map[string]bool // membership and current availability
+	ports     map[string]*validator
 	finalized Block
 	round     uint64
 	proposals map[Proposal]struct{}
-	votes     map[string]Proposal
 	last      *Certificate
 }
 
@@ -47,14 +61,14 @@ func New(seeds []string, genesis Block) (*Simulator, error) {
 		return nil, errors.New("seed ports and a genesis block are required")
 	}
 	s := &Simulator{
-		ports: make(map[string]bool), finalized: genesis,
-		proposals: make(map[Proposal]struct{}), votes: make(map[string]Proposal),
+		ports: make(map[string]*validator), finalized: genesis,
+		proposals: make(map[Proposal]struct{}),
 	}
 	for _, port := range seeds {
 		if _, exists := s.ports[port]; port == "" || exists {
 			return nil, fmt.Errorf("invalid or duplicate seed port %q", port)
 		}
-		s.ports[port] = true
+		s.ports[port] = newValidator()
 	}
 	return s, nil
 }
@@ -75,10 +89,11 @@ func (s *Simulator) CurrentRound() uint64 { return s.round }
 func (s *Simulator) Quorum() int { return len(s.ports)*2/3 + 1 }
 
 func (s *Simulator) SetOnline(port string, online bool) error {
-	if _, exists := s.ports[port]; !exists {
+	node := s.ports[port]
+	if node == nil {
 		return fmt.Errorf("unknown validator %q", port)
 	}
-	s.ports[port] = online
+	node.online = online
 	return nil
 }
 
@@ -94,7 +109,8 @@ func (s *Simulator) Certificate() *Certificate {
 }
 
 func (s *Simulator) Propose(proposer string, proposal Proposal) error {
-	if !s.ports[proposer] {
+	node := s.ports[proposer]
+	if node == nil || !node.online {
 		return fmt.Errorf("proposer %q is not an online validator", proposer)
 	}
 	if proposal.Round != s.round {
@@ -112,36 +128,71 @@ func (s *Simulator) Propose(proposer string, proposal Proposal) error {
 		}
 	}
 	s.proposals[proposal] = struct{}{}
+	node.proposals[proposal] = struct{}{}
 	return nil
 }
 
-// Vote accepts one decision per validator per round. Votes already delivered
-// remain valid if a validator subsequently goes offline.
-func (s *Simulator) Vote(port string, proposal Proposal) (bool, error) {
-	if !s.ports[port] {
-		return false, fmt.Errorf("voter %q is not an online validator", port)
+// DeliverProposal schedules delivery to one validator. A driver can delay or
+// omit deliveries to model network timing and partitions.
+func (s *Simulator) DeliverProposal(port string, proposal Proposal) error {
+	node := s.ports[port]
+	if node == nil || !node.online {
+		return fmt.Errorf("recipient %q is not an online validator", port)
 	}
 	if _, exists := s.proposals[proposal]; !exists {
-		return false, errors.New("proposal is not active")
+		return errors.New("proposal is not active")
 	}
-	if previous, exists := s.votes[port]; exists && previous != proposal {
-		return false, fmt.Errorf("validator %q already voted for a different proposal at this height", port)
-	}
-	s.votes[port] = proposal
+	node.proposals[proposal] = struct{}{}
+	return nil
+}
 
-	validators := s.Ports()
-	voters := make([]string, 0, len(validators))
-	for _, validator := range validators {
-		if vote, exists := s.votes[validator]; exists && vote == proposal {
-			voters = append(voters, validator)
-		}
+// CastVote records a validator's decision without delivering it to anyone.
+func (s *Simulator) CastVote(port string, proposal Proposal) error {
+	node := s.ports[port]
+	if node == nil || !node.online {
+		return fmt.Errorf("voter %q is not an online validator", port)
 	}
+	if _, exists := node.proposals[proposal]; !exists {
+		return errors.New("voter has not received the active proposal")
+	}
+	if node.vote != nil && *node.vote != proposal {
+		return fmt.Errorf("validator %q already voted for a different proposal in this round", port)
+	}
+	node.vote = &proposal
+	return nil
+}
+
+// DeliverVote delivers a previously cast vote. An in-flight vote remains valid
+// if its sender goes offline. A recipient must know the proposal to count it.
+func (s *Simulator) DeliverVote(from, to string, proposal Proposal) (bool, error) {
+	sender, recipient := s.ports[from], s.ports[to]
+	if sender == nil || sender.vote == nil || *sender.vote != proposal {
+		return false, fmt.Errorf("validator %q has not cast that vote in the active round", from)
+	}
+	if recipient == nil || !recipient.online {
+		return false, fmt.Errorf("recipient %q is not an online validator", to)
+	}
+	if _, exists := recipient.proposals[proposal]; !exists {
+		return false, errors.New("recipient has not received the active proposal")
+	}
+	received := recipient.received[proposal]
+	if received == nil {
+		received = make(map[string]struct{})
+		recipient.received[proposal] = received
+	}
+	received[from] = struct{}{}
 	quorum := s.Quorum()
-	if len(voters) < quorum {
+	if len(received) < quorum {
 		return false, nil
 	}
-
-	s.last = &Certificate{Proposal: proposal, Validators: validators, Voters: voters, Quorum: quorum}
+	validators := s.Ports()
+	voters := make([]string, 0, len(received))
+	for _, port := range validators {
+		if _, exists := received[port]; exists {
+			voters = append(voters, port)
+		}
+	}
+	s.last = &Certificate{Proposal: proposal, Validators: validators, Voters: voters, Quorum: quorum, Observer: to}
 	s.finalized = proposal.Block
 	s.round = 0
 	change := proposal.Change
@@ -149,12 +200,42 @@ func (s *Simulator) Vote(port string, proposal Proposal) (bool, error) {
 		if change.Remove {
 			delete(s.ports, change.Port)
 		} else {
-			s.ports[change.Port] = true
+			s.ports[change.Port] = newValidator()
 		}
 	}
-	clear(s.proposals)
-	clear(s.votes)
+	s.clearRound()
 	return true, nil
+}
+
+// Vote is an immediate-delivery shortcut for the local demo.
+func (s *Simulator) Vote(port string, proposal Proposal) (bool, error) {
+	if err := s.DeliverProposal(port, proposal); err != nil {
+		return false, err
+	}
+	if err := s.CastVote(port, proposal); err != nil {
+		return false, err
+	}
+	for _, to := range s.Ports() {
+		if !s.ports[to].online {
+			continue
+		}
+		if err := s.DeliverProposal(to, proposal); err != nil {
+			return false, err
+		}
+		if finalized, err := s.DeliverVote(port, to, proposal); finalized || err != nil {
+			return finalized, err
+		}
+	}
+	return false, nil
+}
+
+func (s *Simulator) clearRound() {
+	clear(s.proposals)
+	for _, node := range s.ports {
+		clear(node.proposals)
+		clear(node.received)
+		node.vote = nil
+	}
 }
 
 // AdvanceRound models a synchronized timeout: a quorum acknowledges abandoning
@@ -165,7 +246,7 @@ func (s *Simulator) AdvanceRound(height, round uint64, acknowledgments []string)
 	}
 	seen := make(map[string]struct{}, len(acknowledgments))
 	for _, port := range acknowledgments {
-		if !s.ports[port] {
+		if node := s.ports[port]; node == nil || !node.online {
 			return false, fmt.Errorf("round change voter %q is not an online validator", port)
 		}
 		seen[port] = struct{}{}
@@ -177,8 +258,7 @@ func (s *Simulator) AdvanceRound(height, round uint64, acknowledgments []string)
 		return false, errors.New("round limit reached")
 	}
 	s.round++
-	clear(s.proposals)
-	clear(s.votes)
+	s.clearRound()
 	return true, nil
 }
 
@@ -196,10 +276,11 @@ func (s *Simulator) Round(block Block, proposer string, change *Change) (bool, e
 		return false, err
 	}
 	for _, port := range s.Ports() {
-		if !s.ports[port] {
+		node := s.ports[port]
+		if !node.online {
 			continue
 		}
-		if previous, exists := s.votes[port]; exists && previous != proposal {
+		if node.vote != nil && *node.vote != proposal {
 			continue
 		}
 		if finalized, err := s.Vote(port, proposal); finalized || err != nil {

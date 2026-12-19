@@ -2,6 +2,48 @@ package consensus
 
 import "testing"
 
+func TestFinalityRequiresQuorumAtOneValidator(t *testing.T) {
+	s, err := New([]string{"a", "b", "c"}, Block{Hash: "genesis"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	proposal := Proposal{Block: Block{Height: 1, Hash: "first", Parent: "genesis"}}
+	if err := s.Propose("a", proposal); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CastVote("c", proposal); err == nil {
+		t.Fatal("validator voted before receiving the proposal")
+	}
+	for _, port := range s.Ports() {
+		if err := s.DeliverProposal(port, proposal); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.CastVote(port, proposal); err != nil {
+			t.Fatal(err)
+		}
+		if finalized, err := s.DeliverVote(port, port, proposal); finalized || err != nil {
+			t.Fatalf("isolated validator finalized: %v, %v", finalized, err)
+		}
+	}
+	for range 2 {
+		if finalized, err := s.DeliverVote("b", "a", proposal); finalized || err != nil {
+			t.Fatalf("duplicate delivery contributed to quorum: %v, %v", finalized, err)
+		}
+	}
+	if err := s.SetOnline("c", false); err != nil {
+		t.Fatal(err)
+	}
+	if finalized, err := s.DeliverVote("c", "a", proposal); !finalized || err != nil {
+		t.Fatalf("expected finality when delayed vote reaches a: %v, %v", finalized, err)
+	}
+	if cert := s.Certificate(); cert.Observer != "a" || len(cert.Voters) != 3 {
+		t.Fatalf("unexpected certificate: %+v", cert)
+	}
+	if _, err := s.DeliverVote("a", "b", proposal); err == nil {
+		t.Fatal("late vote accepted after finalization")
+	}
+}
+
 func TestRoundUsesCurrentMembershipAndResumesAfterQuorumReturns(t *testing.T) {
 	s, err := New([]string{"north", "south", "west"}, Block{Hash: "genesis"})
 	if err != nil {
