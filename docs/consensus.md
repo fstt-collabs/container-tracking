@@ -12,7 +12,7 @@ The development app will use a custom consensus mechanism implemented as a Go si
 
 A validator represents a node operated by a port authority. Validators vote on blocks. Users from ports, terminals, carriers, and depots can sign logistics actions with their wallets, and the contract checks their authority. These are separate roles: a validator vote cannot substitute for a required custody or hold approval.
 
-## Validator membership
+## Validator membership in a future consortium
 
 Anyone can run the node software and verify blocks, but only admitted port authorities can vote. Nodes count votes only from public keys in the active validator set. In a real consortium, a port authority's identity would be verified off-chain before its key is proposed for admission.
 
@@ -24,7 +24,7 @@ The simulation starts with a configurable list of seed ports and their validator
 
 The protocol design will define the approval threshold and what happens if too few validators remain online to approve a change.
 
-## How an action becomes final in the app
+## Target workflow for finalized container history
 
 1. A user signs a transaction, such as accepting custody, and submits it to Anvil.
 2. Anvil executes the contract. A successful transaction changes contract state and emits events; a rejected action does not change custody.
@@ -40,6 +40,8 @@ Run a configurable number of virtual validators in one Go process. The simulatio
 This setup demonstrates the consensus rules locally. It does not claim decentralized chain operation: Anvil is a single development node, and the virtual validators share one process.
 
 ## Preliminary implementation
+
+The local simulator identifies validators by port name. It does not use validator keys or signed votes. Anvil still executes wallet-signed transactions independently of the simulator.
 
 The simulator records explicit proposals and votes. Each active validator can vote once per round for a proposal that extends the last finalized block. A proposal binds the Anvil block to its round and optional membership change, so votes for different rounds or changes do not combine. More than two thirds of the active set must vote for the same proposal. The simulator records the finalizing quorum and applies an approved membership change starting with the next block.
 
@@ -64,3 +66,7 @@ Each round processes the next Anvil block. Mine a block or send a transaction fi
 To acknowledge a timeout, POST `{"height":1,"round":0,"ports":["north-port","south-port","west-port"]}` to `/api/finality/advance-round`. Use the next block height and current round from the finality status, then submit the next proposal through `/api/finality/round`.
 
 The preliminary `ContainerRegistry` contract emits `ContainerRegistered` when its deployer registers an asset. Deploy and call it on Anvil using Foundry, then run rounds through the API until the transaction's block is finalized. The API currently reports block finality; a finalized container history is a later integration step.
+
+## Next integration milestone
+
+Connect registration end to end: submit a wallet-signed registration to Anvil, finalize its block in the simulator, index the `ContainerRegistered` event in PostgreSQL, and display the container and its registration on the frontend. Use that path to add custody handovers, pickup authorization and holds, ownership transfer, and retirement as the contract gains those actions.
