@@ -1,0 +1,40 @@
+# Local consensus and contract execution
+
+The development app will use a custom consensus mechanism implemented as a Go simulation. Anvil runs Solidity; the simulation decides which Anvil blocks the app treats as final. The entire setup runs locally.
+
+## What each component does
+
+| Component | Responsibility |
+| --- | --- |
+| **Anvil** | Runs the Solidity contract, executes signed transactions, produces blocks, and exposes receipts and events. It is the source of truth for contract execution. |
+| **Go consensus simulator** | Runs multiple virtual validators in one process. Each validator has its own state and exchanges votes with the others. The custom protocol determines when a block is finalized in the simulation. |
+| **Go API and indexer** | Read Anvil blocks and contract events and expose the app’s finalized view using the simulator’s decisions. |
+
+A validator represents a node operated by a port authority. Validators vote on blocks. Users from ports, terminals, carriers, and depots can sign logistics actions with their wallets, and the contract checks their authority. These are separate roles: a validator vote cannot substitute for a required custody or hold approval.
+
+## Validator membership
+
+Anyone can run the node software and verify blocks, but only admitted port authorities can vote. Nodes count votes only from public keys in the active validator set. In a real consortium, a port authority's identity would be verified off-chain before its key is proposed for admission.
+
+The simulation starts with a configurable list of seed ports and their validator public keys. All nodes start from the same list. Seed ports bootstrap the network; the active set can change while the simulation runs.
+
+1. An active validator proposes adding a port's validator key or removing an existing one.
+2. The current validator set votes on the membership change under the protocol's approval rule. A proposed key cannot vote on its own admission.
+3. Once the change is finalized, every node applies it at the same protocol-defined block boundary. The previous set governs blocks before that boundary; the updated set governs blocks from that boundary onward.
+
+The protocol design will define the approval threshold and what happens if too few validators remain online to approve a change.
+
+## How an action becomes final in the app
+
+1. A user signs a transaction, such as accepting custody, and submits it to Anvil.
+2. Anvil executes the contract. A successful transaction changes contract state and emits events; a rejected action does not change custody.
+3. Go reads the resulting block and passes it to the virtual validators. They vote under the custom consensus rules.
+4. Until the block is finalized in the simulation, the API reports a successful transaction as **pending simulated finality**. The finalized view only includes contract events through the last simulator-finalized block.
+
+If the simulator cannot reach agreement, Anvil’s state is unaffected. For example, Anvil may already show the incoming custodian while the app’s finalized view still shows the previous custodian. The simulator controls what the app treats as final; it does not control which blocks Anvil produces or undo transactions.
+
+## Simulation scope
+
+Run a configurable number of virtual validators in one Go process. The simulation should be able to take validators offline, bring them back, and exercise changes to the validator set. The protocol design will specify who can propose and vote, when membership changes take effect, and what counts as sufficient agreement to finalize a block.
+
+This setup demonstrates the consensus rules locally. It does not claim decentralized chain operation: Anvil is a single development node, and the virtual validators share one process.
