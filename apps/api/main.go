@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"container-tracking/api/internal/httpapi"
+	"container-tracking/api/internal/registration"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -36,9 +37,10 @@ func main() {
 	for i, port := range ports {
 		ports[i] = strings.TrimSpace(port)
 	}
+	registry := strings.ToLower(strings.TrimSpace(os.Getenv("CONTAINER_REGISTRY_ADDRESS")))
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           httpapi.NewRouter(client, rpcURL, ports, db.Ping),
+		Handler:           httpapi.NewRouter(client, rpcURL, ports, db.Ping, registry, registration.NewIndex(db)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("API listening on %s", server.Addr)

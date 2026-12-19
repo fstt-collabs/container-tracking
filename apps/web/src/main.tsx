@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Containers } from './Containers'
 
 function App() {
   const [status, setStatus] = useState('Checking the local services…')
@@ -40,6 +41,7 @@ function App() {
     <main>
       <h1>Container Tracking</h1>
       <p role="status">{status}</p>
+      <Containers />
     </main>
   )
 }
