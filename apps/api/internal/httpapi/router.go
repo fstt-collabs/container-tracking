@@ -3,9 +3,11 @@ package httpapi
 import (
 	"context"
 	"net/http"
+
+	"container-tracking/api/internal/registration"
 )
 
-func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(context.Context) error) *http.ServeMux {
+func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(context.Context) error, registry string, index *registration.Index) *http.ServeMux {
 	router := http.NewServeMux()
 	finality := &finalityAPI{client: client, rpcURL: rpcURL, seeds: seeds}
 	router.HandleFunc("GET /api/finality", finality.handle)
@@ -13,5 +15,6 @@ func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(c
 	router.HandleFunc("POST /api/finality/advance-round", finality.handle)
 	router.HandleFunc("POST /api/finality/availability", finality.handle)
 	router.HandleFunc("GET /api/health", healthHandler(client, rpcURL, pingDB))
+	router.HandleFunc("GET /api/containers", finality.registrations(registry, index))
 	return router
 }

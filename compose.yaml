@@ -49,6 +49,7 @@ services:
     environment:
       CHAIN_RPC_URL: http://chain:8545
       DATABASE_URL: *database-url
+      CONTAINER_REGISTRY_ADDRESS: ${CONTAINER_REGISTRY_ADDRESS:-}
     volumes:
       - ./apps/api:/workspace/apps/api:z
       - go-build:/home/dev/.cache/go-build

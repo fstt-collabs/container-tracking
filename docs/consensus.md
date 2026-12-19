@@ -65,8 +65,8 @@ Each round processes the next Anvil block. Mine a block or send a transaction fi
 
 To acknowledge a timeout, POST `{"height":1,"round":0,"ports":["north-port","south-port","west-port"]}` to `/api/finality/advance-round`. Use the next block height and current round from the finality status, then submit the next proposal through `/api/finality/round`.
 
-The preliminary `ContainerRegistry` contract emits `ContainerRegistered` when its deployer registers an asset. Deploy and call it on Anvil using Foundry, then run rounds through the API until the transaction's block is finalized. The API currently reports block finality; a finalized container history is a later integration step.
+The `ContainerRegistry` contract emits `ContainerRegistered` when its deployer registers an asset. Deploy and call it on Anvil using Foundry, then run rounds through the API until the transaction's block is finalized. See [Register a container](../README.md#register-a-container) for the walkthrough.
 
-## Next integration milestone
+## Registration projection
 
-Connect registration end to end: submit a wallet-signed registration to Anvil, finalize its block in the simulator, index the `ContainerRegistered` event in PostgreSQL, and display the container and its registration on the frontend. Use that path to add custody handovers, pickup authorization and holds, ownership transfer, and retirement as the contract gains those actions.
+The web app reads `/api/containers`. The API rebuilds the configured registry's PostgreSQL projection from `ContainerRegistered` events through the last simulator-finalized block. Pending registrations are absent from the list. A refresh after a simulator reset replaces the projection with the events that are still finalized. Custody handovers, pickup authorization and holds, ownership transfer, and retirement can build on this path as the contract gains those actions.

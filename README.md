@@ -44,6 +44,41 @@ npm --prefix apps/web run build -- --outDir /tmp/container-tracking-dist --empty
 
 The Compose recipes, such as `just up` and `just check`, run on the host.
 
+## Register a container
+
+1. In the dev shell, deploy the contract to Anvil. Enter a funded local Anvil account's private key when Foundry prompts:
+
+   ```sh
+   forge create --root contracts --rpc-url "$ETH_RPC_URL" --broadcast --interactive \
+     src/ContainerRegistry.sol:ContainerRegistry
+   ```
+
+2. Set `CONTAINER_REGISTRY_ADDRESS` in the host `.env` to the `Deployed to` address, then run `docker compose up -d --wait api` from the host. Redeploy and update this address after an Anvil reset if the address changes.
+3. In the dev shell, set `registry`, `owner`, and `custodian` to the corresponding addresses, then submit a registration using the same signing account as for deployment:
+
+   ```sh
+   equipment_id=$(cast format-bytes32-string 'MSCU1234567')
+   cast send --rpc-url "$ETH_RPC_URL" --interactive "$registry" \
+     'register(bytes32,address,address)' "$equipment_id" "$owner" "$custodian"
+   ```
+
+4. From the host, submit one round per Anvil block until `finalized.height` reaches the registration receipt's block number:
+
+   ```sh
+   curl -fsS http://localhost:5173/api/finality/round \
+     -H 'Content-Type: application/json' -d '{"proposer":"north-port"}'
+   ```
+
+5. Click **Refresh registrations** in the web app. `/api/containers` rebuilds the configured registry's PostgreSQL projection through the current finalized block and returns the indexed registrations. This local implementation rebuilds on read so a simulator or Anvil reset drops rows that are no longer finalized.
+
 ## Check and stop
 
 `just check` runs the Go checks, builds the web app, and confirms that a request through Vite and Go reaches Anvil and PostgreSQL. Use `just logs` to follow service logs and `just down` to stop the stack. Without `just`, stop it with `docker compose --profile dev down`.
+
+To run the registration integration test against Compose PostgreSQL, run:
+
+```sh
+docker compose exec -T api sh -c 'REGISTRATION_TEST_DATABASE_URL="$DATABASE_URL" go test ./integration'
+```
+
+The test uses a temporary PostgreSQL schema and a controlled JSON-RPC server.
