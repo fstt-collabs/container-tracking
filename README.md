@@ -38,6 +38,7 @@ The Ubuntu workspace has Go, Node/npm, Foundry, Git, and `just`. Run these comma
 cast chain-id
 forge build --root contracts
 go -C apps/api test ./...
+CGO_ENABLED=1 go -C apps/api test -race ./...
 npm --prefix apps/web run build -- --outDir /tmp/container-tracking-dist --emptyOutDir
 ```
 
