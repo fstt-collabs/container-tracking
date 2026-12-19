@@ -38,3 +38,21 @@ If the simulator cannot reach agreement, Anvil’s state is unaffected. For exam
 Run a configurable number of virtual validators in one Go process. The simulation should be able to take validators offline, bring them back, and exercise changes to the validator set. The protocol design will specify who can propose and vote, when membership changes take effect, and what counts as sufficient agreement to finalize a block.
 
 This setup demonstrates the consensus rules locally. It does not claim decentralized chain operation: Anvil is a single development node, and the virtual validators share one process.
+
+## Preliminary implementation
+
+The simulator currently models a single candidate per round. Every online member votes for a valid candidate that extends the last finalized block. Finalization needs more than two thirds of the active set; an approved membership change applies to the next block. The simulator uses port names as stand-ins for validator keys. Conflicting proposals, signed votes, and message delivery are future protocol work.
+
+The API keeps simulation state in memory. An API restart or a detected Anvil history reset starts again from the seed set. Set `CONSENSUS_SEED_PORTS` in the API environment to override the default `north-port,south-port,west-port`. No UI or database migration is needed.
+
+With the local stack running, use the existing loopback Vite proxy:
+
+```sh
+curl -fsS http://localhost:5173/api/finality
+curl -fsS http://localhost:5173/api/finality/round \
+  -H 'Content-Type: application/json' -d '{"proposer":"north-port"}'
+```
+
+Each round processes the next Anvil block. Mine a block or send a transaction first if the response is `no_candidate`. To attach a membership change to the next round, send `"change":{"port":"east-port"}` alongside `proposer`; send `"remove":true` inside `change` to remove a validator. To simulate an outage or recovery, POST `{"port":"south-port","online":false}` (or `true`) to `/api/finality/availability`.
+
+The preliminary `ContainerRegistry` contract emits `ContainerRegistered` when its deployer registers an asset. Deploy and call it on Anvil using Foundry, then run rounds through the API until the transaction's block is finalized. The API currently reports block finality; a finalized container history is a later integration step.
