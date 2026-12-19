@@ -31,6 +31,19 @@ func main() {
 
 	client := &http.Client{Timeout: 2 * time.Second}
 	router := http.NewServeMux()
+	seeds := os.Getenv("CONSENSUS_SEED_PORTS")
+	if seeds == "" {
+		seeds = "north-port,south-port,west-port"
+	}
+	ports := strings.Split(seeds, ",")
+	for i, port := range ports {
+		ports[i] = strings.TrimSpace(port)
+	}
+	finality := &finalityAPI{client: client, rpcURL: rpcURL, seeds: ports}
+	router.HandleFunc("GET /api/finality", finality.handle)
+	router.HandleFunc("POST /api/finality/round", finality.handle)
+	router.HandleFunc("POST /api/finality/advance-round", finality.handle)
+	router.HandleFunc("POST /api/finality/availability", finality.handle)
 	router.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()

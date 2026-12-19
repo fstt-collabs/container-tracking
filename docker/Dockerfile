@@ -38,7 +38,7 @@ FROM ubuntu:24.04 AS dev
 ARG HOST_UID
 ARG HOST_GID
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl git just libatomic1 \
+    && apt-get install -y --no-install-recommends ca-certificates curl gcc git just libatomic1 libc6-dev \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --non-unique --gid "$HOST_GID" dev \
     && useradd --non-unique --uid "$HOST_UID" --gid dev --create-home --shell /bin/bash dev \
