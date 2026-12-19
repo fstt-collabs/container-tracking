@@ -22,6 +22,7 @@ type Change struct {
 // without that decision (or with a different change) is a different vote.
 type Proposal struct {
 	Block  Block  `json:"block"`
+	Round  uint64 `json:"round"`
 	Change Change `json:"change"`
 }
 
@@ -35,6 +36,7 @@ type Certificate struct {
 type Simulator struct {
 	ports     map[string]bool // membership and current availability
 	finalized Block
+	round     uint64
 	proposals map[Proposal]struct{}
 	votes     map[string]Proposal
 	last      *Certificate
@@ -68,6 +70,8 @@ func (s *Simulator) Ports() []string {
 
 func (s *Simulator) Finalized() Block { return s.finalized }
 
+func (s *Simulator) CurrentRound() uint64 { return s.round }
+
 func (s *Simulator) Quorum() int { return len(s.ports)*2/3 + 1 }
 
 func (s *Simulator) SetOnline(port string, online bool) error {
@@ -93,6 +97,9 @@ func (s *Simulator) Propose(proposer string, proposal Proposal) error {
 	if !s.ports[proposer] {
 		return fmt.Errorf("proposer %q is not an online validator", proposer)
 	}
+	if proposal.Round != s.round {
+		return errors.New("proposal is for a different round")
+	}
 	block := proposal.Block
 	if block.Height != s.finalized.Height+1 || block.Parent != s.finalized.Hash || block.Hash == "" || block.Hash == block.Parent {
 		return errors.New("candidate must extend the finalized block")
@@ -108,7 +115,7 @@ func (s *Simulator) Propose(proposer string, proposal Proposal) error {
 	return nil
 }
 
-// Vote accepts one decision per validator per height. Votes already delivered
+// Vote accepts one decision per validator per round. Votes already delivered
 // remain valid if a validator subsequently goes offline.
 func (s *Simulator) Vote(port string, proposal Proposal) (bool, error) {
 	if !s.ports[port] {
@@ -136,6 +143,7 @@ func (s *Simulator) Vote(port string, proposal Proposal) (bool, error) {
 
 	s.last = &Certificate{Proposal: proposal, Validators: validators, Voters: voters, Quorum: quorum}
 	s.finalized = proposal.Block
+	s.round = 0
 	change := proposal.Change
 	if change.Port != "" {
 		if change.Remove {
@@ -149,10 +157,35 @@ func (s *Simulator) Vote(port string, proposal Proposal) (bool, error) {
 	return true, nil
 }
 
+// AdvanceRound models a synchronized timeout: a quorum acknowledges abandoning
+// the current, unfinalized round before its votes are discarded.
+func (s *Simulator) AdvanceRound(height, round uint64, acknowledgments []string) (bool, error) {
+	if height != s.finalized.Height+1 || round != s.round {
+		return false, errors.New("round change is stale")
+	}
+	seen := make(map[string]struct{}, len(acknowledgments))
+	for _, port := range acknowledgments {
+		if !s.ports[port] {
+			return false, fmt.Errorf("round change voter %q is not an online validator", port)
+		}
+		seen[port] = struct{}{}
+	}
+	if len(seen) < s.Quorum() {
+		return false, nil
+	}
+	if s.round == ^uint64(0) {
+		return false, errors.New("round limit reached")
+	}
+	s.round++
+	clear(s.proposals)
+	clear(s.votes)
+	return true, nil
+}
+
 // Round drives the normal development demo by delivering the proposal to each
 // online validator without a custom message schedule.
 func (s *Simulator) Round(block Block, proposer string, change *Change) (bool, error) {
-	proposal := Proposal{Block: block}
+	proposal := Proposal{Block: block, Round: s.round}
 	if change != nil {
 		if change.Port == "" {
 			return false, errors.New("membership change requires a port")

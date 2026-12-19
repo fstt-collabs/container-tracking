@@ -42,6 +42,7 @@ func main() {
 	finality := &finalityAPI{client: client, rpcURL: rpcURL, seeds: ports}
 	router.HandleFunc("GET /api/finality", finality.handle)
 	router.HandleFunc("POST /api/finality/round", finality.handle)
+	router.HandleFunc("POST /api/finality/advance-round", finality.handle)
 	router.HandleFunc("POST /api/finality/availability", finality.handle)
 	router.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)

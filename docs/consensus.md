@@ -41,9 +41,11 @@ This setup demonstrates the consensus rules locally. It does not claim decentral
 
 ## Preliminary implementation
 
-The simulator records explicit proposals and votes. Each active validator can vote once per height for a proposal that extends the last finalized block. A proposal binds the Anvil block to its optional membership change, so votes for different changes do not combine. More than two thirds of the active set must vote for the same proposal. The simulator records the finalizing quorum and applies an approved membership change starting with the next block.
+The simulator records explicit proposals and votes. Each active validator can vote once per round for a proposal that extends the last finalized block. A proposal binds the Anvil block to its round and optional membership change, so votes for different rounds or changes do not combine. More than two thirds of the active set must vote for the same proposal. The simulator records the finalizing quorum and applies an approved membership change starting with the next block.
 
-The API's normal round driver delivers one proposal to online validators. Tests also submit competing proposals and deliver votes selectively. The simulator uses port names as stand-ins for validator keys. It does not model signed messages or recover from a permanent split vote: if enough validators commit to different proposals, that height can stall. A network protocol would need a round-change and recovery design before claiming liveness under those conditions.
+The API's normal round driver delivers one proposal to online validators. Tests also submit competing proposals and deliver votes selectively. If votes split, a quorum can acknowledge a timeout to advance the round at the same height. The simulator discards abandoned votes and rejects late votes from the old round. Without a quorum, the round stays paused.
+
+Round changes assume synchronized state inside the Go process: the simulator knows whether the old round already finalized before it accepts a timeout. This is not a network-level view-change protocol. Independent nodes would need authenticated messages and a way to reconcile what each node observed before changing rounds.
 
 The API keeps simulation state in memory. An API restart or a detected Anvil history reset starts again from the seed set. Set `CONSENSUS_SEED_PORTS` in the API environment to override the default `north-port,south-port,west-port`. No UI or database migration is needed.
 
@@ -56,5 +58,7 @@ curl -fsS http://localhost:5173/api/finality/round \
 ```
 
 Each round processes the next Anvil block. Mine a block or send a transaction first if the response is `no_candidate`. To attach a membership change to the next round, send `"change":{"port":"east-port"}` alongside `proposer`; send `"remove":true` inside `change` to remove a validator. To simulate an outage or recovery, POST `{"port":"south-port","online":false}` (or `true`) to `/api/finality/availability`.
+
+To acknowledge a timeout, POST `{"height":1,"round":0,"ports":["north-port","south-port","west-port"]}` to `/api/finality/advance-round`. Use the next block height and current round from the finality status, then submit the next proposal through `/api/finality/round`.
 
 The preliminary `ContainerRegistry` contract emits `ContainerRegistered` when its deployer registers an asset. Deploy and call it on Anvil using Foundry, then run rounds through the API until the transaction's block is finalized. The API currently reports block finality; a finalized container history is a later integration step.

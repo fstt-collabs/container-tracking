@@ -77,3 +77,45 @@ func TestConflictingMembershipVotesCannotCombine(t *testing.T) {
 		t.Fatal("stale proposal accepted after finalization")
 	}
 }
+
+func TestRoundChangeRecoversFromSplitVote(t *testing.T) {
+	s, err := New([]string{"a", "b", "c", "d"}, Block{Hash: "genesis"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := Proposal{Block: Block{Height: 1, Hash: "first", Parent: "genesis"}}
+	second := Proposal{Block: Block{Height: 1, Hash: "second", Parent: "genesis"}}
+	if err := s.Propose("a", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Propose("c", second); err != nil {
+		t.Fatal(err)
+	}
+	for _, port := range []string{"a", "b", "c", "d"} {
+		proposal := first
+		if port == "c" || port == "d" {
+			proposal = second
+		}
+		if ok, err := s.Vote(port, proposal); ok || err != nil {
+			t.Fatalf("split vote should stall: %v, %v", ok, err)
+		}
+	}
+	if ok, err := s.AdvanceRound(1, 0, []string{"a", "a", "b"}); ok || err != nil {
+		t.Fatalf("duplicate acknowledgments should not form quorum: %v, %v", ok, err)
+	}
+	if ok, err := s.AdvanceRound(1, 0, []string{"a", "b", "c"}); !ok || err != nil {
+		t.Fatalf("quorum should advance the round: %v, %v", ok, err)
+	}
+	if _, err := s.AdvanceRound(1, 0, []string{"a", "b", "c"}); err == nil {
+		t.Fatal("stale timeout accepted")
+	}
+	if _, err := s.Vote("d", second); err == nil {
+		t.Fatal("vote from an abandoned round accepted")
+	}
+	if ok, err := s.Round(second.Block, "c", nil); !ok || err != nil {
+		t.Fatalf("replacement round should finalize: %v, %v", ok, err)
+	}
+	if s.Certificate().Proposal.Round != 1 || s.CurrentRound() != 0 {
+		t.Fatal("certificate must preserve the deciding round and next height starts at round zero")
+	}
+}

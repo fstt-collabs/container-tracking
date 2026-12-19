@@ -43,9 +43,16 @@ func TestFinalityAPIResetsWhenAnvilHistoryChanges(t *testing.T) {
 		}
 		return res
 	}
+	advanced := call("POST", "/api/finality/advance-round", `{"height":1,"round":0,"ports":["a","b","c"]}`)
+	if !strings.Contains(advanced.Body.String(), `"outcome":"round_advanced"`) || api.sim.CurrentRound() != 1 {
+		t.Fatalf("unexpected round change response: %s", advanced.Body)
+	}
 	round := call("POST", "/api/finality/round", `{"proposer":"a","change":{"port":"d"}}`)
 	if !strings.Contains(round.Body.String(), `"outcome":"finalized"`) || api.sim.Finalized().Hash != "first" || len(api.sim.Ports()) != 4 {
 		t.Fatalf("unexpected round response: %s", round.Body)
+	}
+	if api.sim.Certificate().Proposal.Round != 1 || api.sim.CurrentRound() != 0 {
+		t.Fatal("finality should record round one and reset the next height to round zero")
 	}
 	firstHash.Store("replacement")
 	status := call("GET", "/api/finality", "")

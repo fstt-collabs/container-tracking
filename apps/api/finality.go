@@ -126,6 +126,28 @@ func (a *finalityAPI) handle(w http.ResponseWriter, r *http.Request) {
 				outcome = "finalized"
 			}
 		}
+	case "/api/finality/advance-round":
+		var input struct {
+			Height uint64
+			Round  *uint64
+			Ports  []string
+		}
+		if !decodeFinalityInput(w, r, &input) {
+			return
+		}
+		if input.Round == nil {
+			finalityError(w, http.StatusBadRequest, errors.New("round is required"))
+			return
+		}
+		advanced, err := a.sim.AdvanceRound(input.Height, *input.Round, input.Ports)
+		if err != nil {
+			finalityError(w, http.StatusBadRequest, err)
+			return
+		}
+		outcome = "no_quorum"
+		if advanced {
+			outcome = "round_advanced"
+		}
 	case "/api/finality/availability":
 		var input struct {
 			Port   string
@@ -148,9 +170,10 @@ func (a *finalityAPI) handle(w http.ResponseWriter, r *http.Request) {
 		Finalized   consensus.Block        `json:"finalized"`
 		Validators  []string               `json:"validators"`
 		Quorum      int                    `json:"quorum"`
+		Round       uint64                 `json:"round"`
 		Outcome     string                 `json:"outcome,omitempty"`
 		Certificate *consensus.Certificate `json:"certificate,omitempty"`
-	}{a.sim.Finalized(), a.sim.Ports(), a.sim.Quorum(), outcome, a.sim.Certificate()})
+	}{a.sim.Finalized(), a.sim.Ports(), a.sim.Quorum(), a.sim.CurrentRound(), outcome, a.sim.Certificate()})
 }
 
 func decodeFinalityInput(w http.ResponseWriter, r *http.Request, dest any) bool {
