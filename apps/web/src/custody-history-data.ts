@@ -66,6 +66,12 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
   }
 }
 
+export function orderedCustodyHistory(history: CustodyHistoryEntry[]): CustodyHistoryEntry[] {
+  return [...history].sort((left, right) =>
+    left.blockNumber - right.blockNumber || left.logIndex - right.logIndex,
+  )
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
