@@ -1,6 +1,6 @@
 # Custody handover walkthrough
 
-This walkthrough exercises the local `ContainerRegistry` and the finalized custody view. It becomes end to end runnable when the API detail endpoint from #12 is available. The current branch does not implement `GET /api/containers/:equipmentId`, and Docker Desktop was unavailable during this review, so no live contract-to-UI run is claimed.
+This walkthrough exercises the local `ContainerRegistry` and the finalized custody view. The #10 branch supplies the web detail route; its API endpoint is provided by #12. Use the isolated two-worktree setup below to verify them together without adding #12 backend changes to #10.
 
 ## Prepare the local stack
 
@@ -22,7 +22,7 @@ incoming=0x... # recipient address
      'register(bytes32,address,address)' "$equipment_id" "$owner" "$custodian"
    ```
 
-   Record the receipt block. Submit `/api/finality/round` once per Anvil block until the finalized height reaches that block, following the [registration walkthrough](../README.md#register-a-container). Open `http://localhost:5173/containers/MSCU1234567` and confirm the owner, initial custodian, and registration transaction appear.
+   Record the receipt block. Submit `/api/finality/round` once per Anvil block until the finalized height reaches that block, following the [registration walkthrough](../README.md#register-a-container). Open `http://localhost:5175/containers/<equipment_id>` using the full bytes32 value emitted by `cast format-bytes32-string`; confirm the owner, initial custodian, and registration transaction appear.
 
 2. Propose custody from the current custodian account:
 
@@ -47,6 +47,52 @@ incoming=0x... # recipient address
 ## Response expected by the web route
 
 The #12 API returns `equipmentId`, `owner`, `custodian`, optional `pendingRecipient`, and `history` entries with event types `ContainerRegistered`, `CustodyTransferProposed`, and `CustodyTransferAccepted`, plus `blockNumber`, `logIndex`, and `transactionHash`. The web route maps those event names to the page's registration, proposal, and acceptance labels. The page sorts events by block and log index.
+
+## Reproduce the isolated integration setup
+
+Use the #10 and #12 worktrees as separate sources. Set these PowerShell variables to their local paths. The overlay publishes the API only to loopback on `8081`; the separate project name and `RPC_PORT` isolate its chain and database from other Compose projects.
+
+```powershell
+$issue10Root = 'C:\path\to\issue-10-worktree'
+$issue12Root = 'C:\path\to\issue-12-worktree'
+$reviewOverride = Join-Path $issue10Root 'compose.review.yaml'
+@'
+services:
+  api:
+    ports:
+      - "127.0.0.1:8081:8080"
+'@ | Set-Content -Path $reviewOverride
+
+$env:RPC_PORT = '8546'
+Push-Location $issue12Root
+docker compose -p codex10 -f compose.yaml -f $reviewOverride --profile dev up -d --wait chain db api dev
+```
+
+Deploy the registry from the `dev` container using a funded local Anvil account. Set `CONTAINER_REGISTRY_ADDRESS` to the printed contract address and recreate only the isolated API:
+
+```powershell
+docker compose -p codex10 -f compose.yaml -f $reviewOverride exec dev forge create `
+  --root contracts --rpc-url http://chain:8545 --broadcast --interactive `
+  src/ContainerRegistry.sol:ContainerRegistry
+$env:CONTAINER_REGISTRY_ADDRESS = '0x...'
+docker compose -p codex10 -f compose.yaml -f $reviewOverride up -d --no-deps --force-recreate api
+```
+
+In a second shell, run the #10 frontend and use the visible browser at `http://127.0.0.1:5175`:
+
+```powershell
+Set-Location $issue10Root
+$env:VITE_API_PROXY_TARGET = 'http://127.0.0.1:8081'
+npm run dev -- --host 127.0.0.1 --port 5175
+```
+
+After each register, propose, and accept transaction, submit `/api/finality/round` for each block through the transaction's receipt block. Confirm the UI between each finality step as described above. When finished, stop only the review project and remove the temporary overlay:
+
+```powershell
+Push-Location $issue12Root
+docker compose -p codex10 -f compose.yaml -f $reviewOverride --profile dev down -v
+Remove-Item $reviewOverride
+```
 
 ## Verified local run
 
