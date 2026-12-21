@@ -72,6 +72,8 @@ The Compose recipes, such as `just up` and `just check`, run on the host.
 
 5. Click **Refresh registrations** in the web app. `/api/containers` rebuilds the configured registry's PostgreSQL projection through the current finalized block and returns the indexed registrations. This local implementation rebuilds on read so a simulator or Anvil reset drops rows that are no longer finalized.
 
+See [Local consensus and contract execution](docs/consensus.md) for simulator commands and how they affect the finalized view.
+
 ## Check and stop
 
 `just check` runs the Go checks, type-checks and builds the web app, and confirms that a request through Vite and Go reaches Anvil and PostgreSQL. Use `just logs` to follow service logs and `just down` to stop the stack. Without `just`, stop it with `docker compose --profile dev down`.
