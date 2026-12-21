@@ -39,7 +39,8 @@ cast chain-id
 forge build --root contracts
 go -C apps/api test ./...
 CGO_ENABLED=1 go -C apps/api test -race ./...
-npm --prefix apps/web run build -- --outDir /tmp/container-tracking-dist --emptyOutDir
+npm --prefix apps/web run typecheck
+npm --prefix apps/web run build
 ```
 
 The Compose recipes, such as `just up` and `just check`, run on the host.
@@ -73,7 +74,7 @@ The Compose recipes, such as `just up` and `just check`, run on the host.
 
 ## Check and stop
 
-`just check` runs the Go checks, builds the web app, and confirms that a request through Vite and Go reaches Anvil and PostgreSQL. Use `just logs` to follow service logs and `just down` to stop the stack. Without `just`, stop it with `docker compose --profile dev down`.
+`just check` runs the Go checks, type-checks and builds the web app, and confirms that a request through Vite and Go reaches Anvil and PostgreSQL. Use `just logs` to follow service logs and `just down` to stop the stack. Without `just`, stop it with `docker compose --profile dev down`.
 
 To run the registration integration test against Compose PostgreSQL, run:
 
@@ -82,3 +83,16 @@ docker compose exec -T api sh -c 'REGISTRATION_TEST_DATABASE_URL="$DATABASE_URL"
 ```
 
 The test uses a temporary PostgreSQL schema and a controlled JSON-RPC server.
+
+## Frontend routes
+
+The frontend uses React Router in framework mode with SPA rendering. Route definitions live in `apps/web/app/routes.ts`; the root layout and shared service status live in `apps/web/app/root.tsx`. The `/` route redirects to `/containers`, whose route module renders the existing finalized registration screen. The Go API remains available through Vite's `/api` proxy.
+
+Run the frontend by itself from the repository root with:
+
+```sh
+npm --prefix apps/web ci
+npm --prefix apps/web run dev
+```
+
+When the API runs outside Compose, set `VITE_API_PROXY_TARGET` to its reachable URL (for example `http://localhost:8080`). For the full stack, use `docker compose up -d --wait`; Vite serves the framework routes at `http://localhost:5173`. Run `npm --prefix apps/web run build` to create the production SPA in `apps/web/build/client`. A production static host must serve `index.html` as the fallback for `/` and `/containers` so direct visits and refreshes load the SPA; configure `/api` to reach the Go API separately because Vite's development proxy is not included in the static build.
