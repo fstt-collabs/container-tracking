@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 
 type Container = {
   equipmentId: string
@@ -59,7 +60,7 @@ export function Containers() {
           <tbody>
             {index.containers.map((container) => (
               <tr key={container.equipmentId}>
-                <td><code>{container.equipmentId}</code></td>
+                <td><Link to={`/containers/${encodeURIComponent(container.equipmentId)}`}><code>{container.equipmentId}</code></Link></td>
                 <td><code>{container.owner}</code></td>
                 <td><code>{container.custodian}</code></td>
                 <td>{container.blockNumber}</td>
