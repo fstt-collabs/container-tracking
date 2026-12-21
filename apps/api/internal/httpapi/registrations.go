@@ -259,6 +259,7 @@ func (a *finalityAPI) registrationLogs(
 
 			event.Type = "ContainerRegistered"
 			event.Owner = &owner
+			event.Custodian = &custodian
 
 			containers[equipmentID] = &registration.Container{
 				EquipmentID: equipmentID,

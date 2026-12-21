@@ -24,6 +24,7 @@ type Event struct {
 	Type              string  `json:"type"`
 	EquipmentID       string  `json:"equipmentId"`
 	Owner             *string `json:"owner,omitempty"`
+	Custodian         *string `json:"custodian,omitempty"`
 	OutgoingCustodian *string `json:"outgoingCustodian,omitempty"`
 	IncomingCustodian *string `json:"incomingCustodian,omitempty"`
 	Block             int64   `json:"blockNumber"`
@@ -96,6 +97,7 @@ func (i *Index) ReplaceProjection(
 			equipment_id text NOT NULL,
 			event_type text NOT NULL,
 			owner_address text,
+			custodian_address text,
 			outgoing_custodian_address text,
 			incoming_custodian_address text,
 			block_number bigint NOT NULL,
@@ -103,6 +105,15 @@ func (i *Index) ReplaceProjection(
 			transaction_hash text NOT NULL,
 			PRIMARY KEY (registry, equipment_id, block_number, log_index)
 		)
+	`)
+	if err != nil {
+		return nil, err
+	}
+
+	// Preserve the original custodian when rebuilding an existing history table.
+	_, err = tx.Exec(ctx, `
+		ALTER TABLE container_events
+		ADD COLUMN IF NOT EXISTS custodian_address text
 	`)
 	if err != nil {
 		return nil, err
@@ -173,6 +184,7 @@ func (i *Index) ReplaceProjection(
 			"equipment_id",
 			"event_type",
 			"owner_address",
+			"custodian_address",
 			"outgoing_custodian_address",
 			"incoming_custodian_address",
 			"block_number",
@@ -186,6 +198,7 @@ func (i *Index) ReplaceProjection(
 				e.EquipmentID,
 				e.Type,
 				e.Owner,
+				e.Custodian,
 				e.OutgoingCustodian,
 				e.IncomingCustodian,
 				e.Block,

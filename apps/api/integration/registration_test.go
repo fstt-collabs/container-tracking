@@ -314,6 +314,19 @@ func TestRegistrationProjection(t *testing.T) {
 
 	check(1, want)
 
+	// A completed transfer must not overwrite the original custodian in history.
+	var originalCustodian string
+	err = db.QueryRow(ctx, `
+		SELECT custodian_address FROM container_events
+		WHERE registry = $1 AND equipment_id = $2 AND event_type = 'ContainerRegistered'
+	`, address, equipment).Scan(&originalCustodian)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if originalCustodian != "0x"+custodian {
+		t.Fatalf("registration custodian: got %s, want 0x%s", originalCustodian, custodian)
+	}
+
 	// Repeating the request must not duplicate registrations or events.
 	check(1, want)
 
