@@ -88,6 +88,8 @@ The Compose recipes, such as `just up` and `just check`, run on the host.
 }
 ```
 
+To inspect custody changes, submit a proposal from the current custodian and an acceptance from the pending recipient using the contract's `proposeCustodyTransfer(bytes32,address)` and `acceptCustodyTransfer(bytes32)` functions. Advance `/api/finality/round` through each transaction block, then request the equipment ID returned by `/api/containers`. The detail response shows a finalized proposal as `pendingRecipient` while the current custodian remains unchanged; after acceptance is finalized, the custodian changes and both events appear in history.
+
 See [Local consensus and contract execution](docs/consensus.md) for simulator commands and how they affect the finalized view.
 
 ## Check and stop
