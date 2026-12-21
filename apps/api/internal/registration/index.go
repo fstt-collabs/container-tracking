@@ -3,6 +3,7 @@ package registration
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,6 +31,23 @@ type Event struct {
 	Block             int64   `json:"blockNumber"`
 	LogIndex          int64   `json:"logIndex"`
 	Transaction       string  `json:"transactionHash"`
+}
+
+// HistoryEvent is the compact, ordered event representation returned by the detail API.
+type HistoryEvent struct {
+	Type            string `json:"type"`
+	BlockNumber     int64  `json:"blockNumber"`
+	LogIndex        int64  `json:"logIndex"`
+	TransactionHash string `json:"transactionHash"`
+}
+
+// ContainerDetail is the current finalized state and complete finalized event history.
+type ContainerDetail struct {
+	EquipmentID      string         `json:"equipmentId"`
+	Owner            string         `json:"owner"`
+	Custodian        string         `json:"custodian"`
+	PendingRecipient *string        `json:"pendingRecipient,omitempty"`
+	History          []HistoryEvent `json:"history"`
 }
 
 type Index struct {
@@ -257,4 +275,45 @@ func (i *Index) ReplaceProjection(
 	}
 
 	return indexed, nil
+}
+
+// Get reads the same finalized projection used by the list route.
+func (i *Index) Get(ctx context.Context, registry, equipmentID string) (ContainerDetail, bool, error) {
+	var container Container
+	err := i.db.QueryRow(ctx, `
+		SELECT equipment_id, owner_address, custodian_address, pending_custodian_address
+		FROM container_registrations WHERE registry = $1 AND equipment_id = $2
+	`, registry, equipmentID).Scan(&container.EquipmentID, &container.Owner, &container.Custodian, &container.PendingCustodian)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ContainerDetail{}, false, nil
+	}
+	if err != nil {
+		return ContainerDetail{}, false, err
+	}
+
+	rows, err := i.db.Query(ctx, `
+		SELECT event_type, block_number, log_index, transaction_hash
+		FROM container_events WHERE registry = $1 AND equipment_id = $2
+		ORDER BY block_number, log_index
+	`, registry, equipmentID)
+	if err != nil {
+		return ContainerDetail{}, false, err
+	}
+	defer rows.Close()
+
+	history := make([]HistoryEvent, 0)
+	for rows.Next() {
+		var event HistoryEvent
+		if err := rows.Scan(&event.Type, &event.BlockNumber, &event.LogIndex, &event.TransactionHash); err != nil {
+			return ContainerDetail{}, false, err
+		}
+		history = append(history, event)
+	}
+	if err := rows.Err(); err != nil {
+		return ContainerDetail{}, false, err
+	}
+	return ContainerDetail{
+		EquipmentID: container.EquipmentID, Owner: container.Owner, Custodian: container.Custodian,
+		PendingRecipient: container.PendingCustodian, History: history,
+	}, true, nil
 }
