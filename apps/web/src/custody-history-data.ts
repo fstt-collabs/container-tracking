@@ -34,11 +34,17 @@ const eventTypes = {
   CustodyTransferAccepted: 'acceptance',
 } as const
 
+const addressPattern = /^0x[\da-f]{40}$/i
+const equipmentIdPattern = /^0x[\da-f]{64}$/i
+const transactionHashPattern = /^0x[\da-f]{64}$/i
+
 /** Validates and maps the finalized API DTO into the labels used by the page. */
 export function parseCustodyHistoryResponse(value: unknown, equipmentId: string): CustodyHistoryView | null {
-  if (!isRecord(value) || value.equipmentId !== equipmentId ||
-    typeof value.owner !== 'string' || typeof value.custodian !== 'string' ||
-    (value.pendingRecipient !== undefined && typeof value.pendingRecipient !== 'string') ||
+  if (!equipmentIdPattern.test(equipmentId) || !isRecord(value) || value.equipmentId !== equipmentId ||
+    typeof value.owner !== 'string' || !addressPattern.test(value.owner) ||
+    typeof value.custodian !== 'string' || !addressPattern.test(value.custodian) ||
+    (value.pendingRecipient !== undefined &&
+      (typeof value.pendingRecipient !== 'string' || !addressPattern.test(value.pendingRecipient))) ||
     !Array.isArray(value.history)) return null
 
   const history: CustodyHistoryEntry[] = []
@@ -47,7 +53,7 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
       !Object.hasOwn(eventTypes, entry.type) ||
       !Number.isSafeInteger(entry.blockNumber) || (entry.blockNumber as number) < 0 ||
       !Number.isSafeInteger(entry.logIndex) || (entry.logIndex as number) < 0 ||
-      typeof entry.transactionHash !== 'string' || entry.transactionHash.length === 0) return null
+      typeof entry.transactionHash !== 'string' || !transactionHashPattern.test(entry.transactionHash)) return null
 
     history.push({
       type: eventTypes[entry.type as keyof typeof eventTypes],
