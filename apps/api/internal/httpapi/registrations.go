@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -16,15 +18,25 @@ import (
 	"container-tracking/api/internal/registration"
 )
 
-const registeredTopic = "0x1373f766daa8c6be8a921fed59479374b2bb43ef2bf348d18eccf8b2350afc8a"
+const (
+	registeredTopic = "0x1373f766daa8c6be8a921fed59479374b2bb43ef2bf348d18eccf8b2350afc8a"
+
+	proposedTopic = "0xe956e5026423c7bbb0d1ee11a719bec3d8f55cf02707258376a5b91de51df1ab"
+
+	acceptedTopic = "0x393edab35d9add7927ed83027d20df9dcd1b42e871f958fe1474f043bda8ae8d"
+)
 
 type registrationLog struct {
-	Address         string
-	Topics          []string
-	Data            string
-	BlockNumber     string
-	TransactionHash string
-	Removed         bool
+	Address         string   `json:"address"`
+	Topics          []string `json:"topics"`
+	Data            string   `json:"data"`
+	BlockNumber     string   `json:"blockNumber"`
+	LogIndex        string   `json:"logIndex"`
+	TransactionHash string   `json:"transactionHash"`
+	Removed         bool     `json:"removed"`
+
+	parsedBlock    int64
+	parsedLogIndex int64
 }
 
 func isHexWord(value string, size int) bool {
@@ -35,105 +47,380 @@ func isHexWord(value string, size int) bool {
 	return err == nil
 }
 
-func (a *finalityAPI) registrationLogs(ctx context.Context, address string, height uint64) ([]registration.Container, error) {
+func indexedAddress(value string) (string, error) {
+	if !isHexWord(value, 32) ||
+		!strings.EqualFold(value[2:26], strings.Repeat("0", 24)) {
+		return "", errors.New("invalid indexed address")
+	}
+
+	return strings.ToLower("0x" + value[26:]), nil
+}
+
+func parseLogPosition(value string) (int64, error) {
+	if !strings.HasPrefix(value, "0x") {
+		return 0, errors.New("invalid hexadecimal log position")
+	}
+
+	position, err := strconv.ParseUint(value[2:], 16, 63)
+	if err != nil || position > math.MaxInt64 {
+		return 0, errors.New("invalid log position")
+	}
+
+	return int64(position), nil
+}
+
+// fetchLogs retrieves logs for one event signature, up to the finalized height.
+func (a *finalityAPI) fetchLogs(
+	ctx context.Context,
+	address string,
+	height uint64,
+	topic string,
+) ([]registrationLog, error) {
 	body, err := json.Marshal(map[string]any{
-		"jsonrpc": "2.0", "id": 1, "method": "eth_getLogs", "params": []any{map[string]any{
-			"address": address, "fromBlock": "0x0", "toBlock": fmt.Sprintf("0x%x", height),
-			"topics": []string{registeredTopic},
-		}},
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "eth_getLogs",
+		"params": []any{
+			map[string]any{
+				"address":   address,
+				"fromBlock": "0x0",
+				"toBlock":   fmt.Sprintf("0x%x", height),
+				"topics":    []string{topic},
+			},
+		},
 	})
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.rpcURL, bytes.NewReader(body))
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		a.rpcURL,
+		bytes.NewReader(body),
+	)
 	if err != nil {
 		return nil, err
 	}
+
 	req.Header.Set("Content-Type", "application/json")
+
 	res, err := a.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer res.Body.Close()
+
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("RPC returned HTTP %d", res.StatusCode)
 	}
+
 	var reply struct {
-		Result []registrationLog
-		Error  *struct{ Message string }
+		Result []registrationLog `json:"result"`
+		Error  *struct {
+			Message string `json:"message"`
+		} `json:"error"`
 	}
+
 	if err := json.NewDecoder(res.Body).Decode(&reply); err != nil {
 		return nil, err
 	}
+
 	if reply.Error != nil {
 		return nil, errors.New(reply.Error.Message)
 	}
+
 	if reply.Result == nil {
-		return nil, errors.New("RPC did not return registration logs")
+		return nil, errors.New("RPC did not return event logs")
 	}
 
-	containers := make([]registration.Container, 0, len(reply.Result))
-	for _, entry := range reply.Result {
-		topics := entry.Topics
-		block, err := strconv.ParseInt(strings.TrimPrefix(entry.BlockNumber, "0x"), 16, 64)
-		if err != nil || block < 0 || uint64(block) > height || entry.Removed ||
-			!strings.EqualFold(entry.Address, address) || entry.Data != "0x" ||
-			len(topics) != 4 || topics[0] != registeredTopic ||
-			!isHexWord(topics[1], 32) || !isHexWord(topics[2], 32) || !isHexWord(topics[3], 32) ||
-			topics[2][2:26] != "000000000000000000000000" || topics[3][2:26] != "000000000000000000000000" ||
-			!isHexWord(entry.TransactionHash, 32) {
-			return nil, errors.New("invalid ContainerRegistered log")
-		}
-		containers = append(containers, registration.Container{
-			EquipmentID: strings.ToLower(topics[1]), Owner: strings.ToLower("0x" + topics[2][26:]),
-			Custodian: strings.ToLower("0x" + topics[3][26:]), Transaction: strings.ToLower(entry.TransactionHash),
-			Block: block,
-		})
-	}
-	return containers, nil
+	return reply.Result, nil
 }
 
-func (a *finalityAPI) registrations(address string, index *registration.Index) http.HandlerFunc {
+// registrationLogs fetches and replays all finalized registry events.
+func (a *finalityAPI) registrationLogs(
+	ctx context.Context,
+	address string,
+	height uint64,
+) ([]registration.Container, []registration.Event, error) {
+	topics := []string{
+		registeredTopic,
+		proposedTopic,
+		acceptedTopic,
+	}
+
+	var allLogs []registrationLog
+
+	for _, topic := range topics {
+		logs, err := a.fetchLogs(ctx, address, height, topic)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		allLogs = append(allLogs, logs...)
+	}
+
+	for i := range allLogs {
+		block, err := parseLogPosition(allLogs[i].BlockNumber)
+		if err != nil {
+			return nil, nil, errors.New("invalid event block number")
+		}
+
+		logIndex, err := parseLogPosition(allLogs[i].LogIndex)
+		if err != nil {
+			return nil, nil, errors.New("invalid event log index")
+		}
+
+		allLogs[i].parsedBlock = block
+		allLogs[i].parsedLogIndex = logIndex
+	}
+
+	// Restore the original blockchain order.
+	sort.Slice(allLogs, func(i, j int) bool {
+		if allLogs[i].parsedBlock != allLogs[j].parsedBlock {
+			return allLogs[i].parsedBlock < allLogs[j].parsedBlock
+		}
+
+		return allLogs[i].parsedLogIndex < allLogs[j].parsedLogIndex
+	})
+
+	// A log position must be unique within a block.
+	for i := 1; i < len(allLogs); i++ {
+		previous := allLogs[i-1]
+		current := allLogs[i]
+
+		if previous.parsedBlock == current.parsedBlock &&
+			previous.parsedLogIndex == current.parsedLogIndex {
+			return nil, nil, errors.New("duplicate event log position")
+		}
+	}
+
+	containers := make(map[string]*registration.Container)
+	events := make([]registration.Event, 0, len(allLogs))
+
+	for _, entry := range allLogs {
+		if !strings.EqualFold(entry.Address, address) ||
+			entry.Removed ||
+			entry.Data != "0x" ||
+			!isHexWord(entry.TransactionHash, 32) {
+			return nil, nil, errors.New("invalid registry event log")
+		}
+
+		block, err := parseLogPosition(entry.BlockNumber)
+		if err != nil || uint64(block) > height {
+			return nil, nil, errors.New("event is outside the finalized range")
+		}
+
+		logIndex, err := parseLogPosition(entry.LogIndex)
+		if err != nil {
+			return nil, nil, errors.New("invalid event log index")
+		}
+
+		if len(entry.Topics) != 4 {
+			return nil, nil, errors.New("invalid event topics")
+		}
+
+		eventTopic := strings.ToLower(entry.Topics[0])
+		equipmentID := strings.ToLower(entry.Topics[1])
+
+		if !isHexWord(equipmentID, 32) {
+			return nil, nil, errors.New("invalid equipment ID")
+		}
+
+		txHash := strings.ToLower(entry.TransactionHash)
+
+		event := registration.Event{
+			EquipmentID: equipmentID,
+			Block:       block,
+			LogIndex:    logIndex,
+			Transaction: txHash,
+		}
+
+		switch eventTopic {
+		case registeredTopic:
+			owner, err := indexedAddress(entry.Topics[2])
+			if err != nil {
+				return nil, nil, errors.New("invalid ContainerRegistered owner")
+			}
+
+			custodian, err := indexedAddress(entry.Topics[3])
+			if err != nil {
+				return nil, nil, errors.New("invalid ContainerRegistered custodian")
+			}
+
+			if owner == "0x"+strings.Repeat("0", 40) ||
+				custodian == "0x"+strings.Repeat("0", 40) {
+				return nil, nil, errors.New("zero address in registration event")
+			}
+
+			if _, exists := containers[equipmentID]; exists {
+				return nil, nil, errors.New("duplicate container registration")
+			}
+
+			event.Type = "ContainerRegistered"
+			event.Owner = &owner
+			event.Custodian = &custodian
+
+			containers[equipmentID] = &registration.Container{
+				EquipmentID: equipmentID,
+				Owner:       owner,
+				Custodian:   custodian,
+				Transaction: txHash,
+				Block:       block,
+			}
+
+		case proposedTopic:
+			outgoing, err := indexedAddress(entry.Topics[2])
+			if err != nil {
+				return nil, nil, errors.New("invalid proposal outgoing custodian")
+			}
+
+			incoming, err := indexedAddress(entry.Topics[3])
+			if err != nil {
+				return nil, nil, errors.New("invalid proposal incoming custodian")
+			}
+
+			container, exists := containers[equipmentID]
+			if !exists || !strings.EqualFold(container.Custodian, outgoing) ||
+				incoming == "0x"+strings.Repeat("0", 40) ||
+				strings.EqualFold(incoming, outgoing) {
+				return nil, nil, errors.New("inconsistent custody proposal")
+			}
+
+			event.Type = "CustodyTransferProposed"
+			event.OutgoingCustodian = &outgoing
+			event.IncomingCustodian = &incoming
+
+			container.PendingCustodian = &incoming
+
+		case acceptedTopic:
+			outgoing, err := indexedAddress(entry.Topics[2])
+			if err != nil {
+				return nil, nil, errors.New("invalid acceptance outgoing custodian")
+			}
+
+			incoming, err := indexedAddress(entry.Topics[3])
+			if err != nil {
+				return nil, nil, errors.New("invalid acceptance incoming custodian")
+			}
+
+			container, exists := containers[equipmentID]
+			if !exists || !strings.EqualFold(container.Custodian, outgoing) ||
+				container.PendingCustodian == nil ||
+				!strings.EqualFold(*container.PendingCustodian, incoming) {
+				return nil, nil, errors.New("inconsistent custody acceptance")
+			}
+
+			event.Type = "CustodyTransferAccepted"
+			event.OutgoingCustodian = &outgoing
+			event.IncomingCustodian = &incoming
+
+			container.Custodian = incoming
+			container.PendingCustodian = nil
+
+		default:
+			return nil, nil, errors.New("unknown registry event")
+		}
+
+		events = append(events, event)
+	}
+
+	result := make([]registration.Container, 0, len(containers))
+	for _, container := range containers {
+		result = append(result, *container)
+	}
+
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].Block != result[j].Block {
+			return result[i].Block < result[j].Block
+		}
+		return result[i].EquipmentID < result[j].EquipmentID
+	})
+
+	return result, events, nil
+}
+
+func (a *finalityAPI) registrations(
+	address string,
+	index *registration.Index,
+) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
+
 		if address == "" {
-			finalityError(w, http.StatusServiceUnavailable, errors.New("container registry is not configured"))
+			finalityError(
+				w,
+				http.StatusServiceUnavailable,
+				errors.New("container registry is not configured"),
+			)
 			return
 		}
+
 		if !isHexWord(address, 20) {
-			finalityError(w, http.StatusServiceUnavailable, errors.New("container registry address is invalid"))
+			finalityError(
+				w,
+				http.StatusServiceUnavailable,
+				errors.New("container registry address is invalid"),
+			)
 			return
 		}
+
 		a.mu.Lock()
 		defer a.mu.Unlock()
 
 		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 		defer cancel()
+
 		if err := a.sync(ctx); err != nil {
 			finalityError(w, http.StatusServiceUnavailable, err)
 			return
 		}
+
 		finalized := a.sim.Finalized()
-		containers, err := a.registrationLogs(ctx, address, finalized.Height)
+
+		containers, events, err := a.registrationLogs(
+			ctx,
+			address,
+			finalized.Height,
+		)
 		if err != nil {
 			finalityError(w, http.StatusServiceUnavailable, err)
 			return
 		}
+
 		block, err := a.block(ctx, fmt.Sprintf("0x%x", finalized.Height))
 		if err != nil || block == nil || block.Hash != finalized.Hash {
-			finalityError(w, http.StatusServiceUnavailable, errors.New("could not confirm finalized block; retry"))
+			finalityError(
+				w,
+				http.StatusServiceUnavailable,
+				errors.New("could not confirm finalized block; retry"),
+			)
 			return
 		}
-		indexed, err := index.Replace(ctx, address, containers)
+
+		indexed, err := index.ReplaceProjection(
+			ctx,
+			address,
+			containers,
+			events,
+		)
 		if err != nil {
-			log.Printf("index registrations: %v", err)
-			finalityError(w, http.StatusServiceUnavailable, errors.New("registration index unavailable"))
+			log.Printf("index custody projection: %v", err)
+			finalityError(
+				w,
+				http.StatusServiceUnavailable,
+				errors.New("custody projection unavailable"),
+			)
 			return
 		}
+
 		json.NewEncoder(w).Encode(struct {
 			FinalizedHeight uint64                   `json:"finalizedHeight"`
 			Containers      []registration.Container `json:"containers"`
-		}{finalized.Height, indexed})
+		}{
+			FinalizedHeight: finalized.Height,
+			Containers:      indexed,
+		})
 	}
 }
