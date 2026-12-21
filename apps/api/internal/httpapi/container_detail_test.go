@@ -21,3 +21,18 @@ func TestContainerDetailRejectsMalformedEquipmentID(t *testing.T) {
 		})
 	}
 }
+
+func TestContainerDetailRejectsInvalidRegistry(t *testing.T) {
+	for _, registry := range []string{"", "not-an-address", "0x" + strings.Repeat("ab", 19)} {
+		t.Run(registry, func(t *testing.T) {
+			handler := (&finalityAPI{}).containerDetail(registry, nil)
+			req := httptest.NewRequest(http.MethodGet, "/api/containers/0x"+strings.Repeat("cd", 32), nil)
+			req.SetPathValue("equipmentId", "0x"+strings.Repeat("cd", 32))
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != http.StatusServiceUnavailable {
+				t.Fatalf("status: got %d, want 503", res.Code)
+			}
+		})
+	}
+}
