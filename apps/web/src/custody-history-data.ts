@@ -1,0 +1,71 @@
+export type CustodyHistoryEntry = {
+  type: 'registration' | 'proposal' | 'acceptance'
+  blockNumber: number
+  logIndex: number
+  transactionHash: string
+}
+
+export type CustodyHistoryView = {
+  equipmentId: string
+  owner: string
+  custodian: string
+  pendingRecipient?: string
+  history: CustodyHistoryEntry[]
+}
+
+type ApiHistoryEntry = {
+  type: 'ContainerRegistered' | 'CustodyTransferProposed' | 'CustodyTransferAccepted'
+  blockNumber: number
+  logIndex: number
+  transactionHash: string
+}
+
+type ApiCustodyHistory = {
+  equipmentId: string
+  owner: string
+  custodian: string
+  pendingRecipient?: string
+  history: ApiHistoryEntry[]
+}
+
+const eventTypes = {
+  ContainerRegistered: 'registration',
+  CustodyTransferProposed: 'proposal',
+  CustodyTransferAccepted: 'acceptance',
+} as const
+
+/** Validates and maps the finalized API DTO into the labels used by the page. */
+export function parseCustodyHistoryResponse(value: unknown, equipmentId: string): CustodyHistoryView | null {
+  if (!isRecord(value) || value.equipmentId !== equipmentId ||
+    typeof value.owner !== 'string' || typeof value.custodian !== 'string' ||
+    (value.pendingRecipient !== undefined && typeof value.pendingRecipient !== 'string') ||
+    !Array.isArray(value.history)) return null
+
+  const history: CustodyHistoryEntry[] = []
+  for (const entry of value.history) {
+    if (!isRecord(entry) || typeof entry.type !== 'string' ||
+      !Object.hasOwn(eventTypes, entry.type) ||
+      !Number.isSafeInteger(entry.blockNumber) || (entry.blockNumber as number) < 0 ||
+      !Number.isSafeInteger(entry.logIndex) || (entry.logIndex as number) < 0 ||
+      typeof entry.transactionHash !== 'string' || entry.transactionHash.length === 0) return null
+
+    history.push({
+      type: eventTypes[entry.type as keyof typeof eventTypes],
+      blockNumber: entry.blockNumber as number,
+      logIndex: entry.logIndex as number,
+      transactionHash: entry.transactionHash,
+    })
+  }
+
+  return {
+    equipmentId,
+    owner: value.owner,
+    custodian: value.custodian,
+    ...(value.pendingRecipient === undefined ? {} : { pendingRecipient: value.pendingRecipient }),
+    history,
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
