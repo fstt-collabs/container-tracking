@@ -74,7 +74,8 @@ Deploy the registry from the `dev` container using a funded local Anvil account.
 docker compose -p codex10 -f compose.yaml -f $reviewOverride exec dev forge create `
   --root contracts --rpc-url http://chain:8545 --broadcast --interactive `
   src/ContainerRegistry.sol:ContainerRegistry
-$env:CONTAINER_REGISTRY_ADDRESS = '0x...'
+$registryAddress = '0x...'
+$env:CONTAINER_REGISTRY_ADDRESS = $registryAddress
 docker compose -p codex10 -f compose.yaml -f $reviewOverride up -d --no-deps --force-recreate api
 ```
 
@@ -108,3 +109,23 @@ The demo registry was `0x5FbDB2315678afecb367f032d93F642f64180aa3`, with equipme
 | 4 | Pending recipient clears; custodian becomes `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266` | `0x607c272144fb8c504d836b4c23360b5e7a55deff6ac07c4f4ab3933a7bafa401` |
 
 The list link opened the matching detail URL, and a direct reload retained the same history. The rendered timeline contained the registration, proposal, and acceptance in block order with their distinct transaction hashes. A valid unregistered equipment ID showed “Container not found.” Stopping only the isolated API produced “Could not load custody history: Request failed (500)”; the API was restored and the successful detail view rechecked afterward.
+
+## Repeat the not-found and request-failure checks
+
+With the isolated Vite app running, visit a valid bytes32 ID that was not registered, for example `http://127.0.0.1:5175/containers/0x0000000000000000000000000000000000000000000000000000000000000000`. The detail area should say “Container not found.”
+
+To check request failure without changing the chain or database, stop only the API in the `codex10` project, then visit the registered container detail URL:
+
+```powershell
+Push-Location $issue12Root
+docker compose -p codex10 -f compose.yaml -f $reviewOverride stop api
+```
+
+The detail area should show “Could not load custody history: Request failed (500)” from Vite's proxy. Restore the API with the registry environment value from deployment, then reload the known detail URL:
+
+```powershell
+$env:CONTAINER_REGISTRY_ADDRESS = $registryAddress
+docker compose -p codex10 -f compose.yaml -f $reviewOverride up -d --wait --no-deps api
+```
+
+The test run restored the API and confirmed the complete three-event history again.
