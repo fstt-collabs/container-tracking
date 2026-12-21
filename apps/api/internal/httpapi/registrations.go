@@ -371,47 +371,9 @@ func (a *finalityAPI) registrations(
 
 		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 		defer cancel()
-
-		if err := a.sync(ctx); err != nil {
-			finalityError(w, http.StatusServiceUnavailable, err)
-			return
-		}
-
-		finalized := a.sim.Finalized()
-
-		containers, events, err := a.registrationLogs(
-			ctx,
-			address,
-			finalized.Height,
-		)
+		height, indexed, err := a.refreshRegistrations(ctx, address, index)
 		if err != nil {
 			finalityError(w, http.StatusServiceUnavailable, err)
-			return
-		}
-
-		block, err := a.block(ctx, fmt.Sprintf("0x%x", finalized.Height))
-		if err != nil || block == nil || block.Hash != finalized.Hash {
-			finalityError(
-				w,
-				http.StatusServiceUnavailable,
-				errors.New("could not confirm finalized block; retry"),
-			)
-			return
-		}
-
-		indexed, err := index.ReplaceProjection(
-			ctx,
-			address,
-			containers,
-			events,
-		)
-		if err != nil {
-			log.Printf("index custody projection: %v", err)
-			finalityError(
-				w,
-				http.StatusServiceUnavailable,
-				errors.New("custody projection unavailable"),
-			)
 			return
 		}
 
@@ -419,8 +381,30 @@ func (a *finalityAPI) registrations(
 			FinalizedHeight uint64                   `json:"finalizedHeight"`
 			Containers      []registration.Container `json:"containers"`
 		}{
-			FinalizedHeight: finalized.Height,
+			FinalizedHeight: height,
 			Containers:      indexed,
 		})
 	}
+}
+
+// refreshRegistrations rebuilds the shared finalized custody projection used by both API routes.
+func (a *finalityAPI) refreshRegistrations(ctx context.Context, address string, index *registration.Index) (uint64, []registration.Container, error) {
+	if err := a.sync(ctx); err != nil {
+		return 0, nil, err
+	}
+	finalized := a.sim.Finalized()
+	containers, events, err := a.registrationLogs(ctx, address, finalized.Height)
+	if err != nil {
+		return 0, nil, err
+	}
+	block, err := a.block(ctx, fmt.Sprintf("0x%x", finalized.Height))
+	if err != nil || block == nil || block.Hash != finalized.Hash {
+		return 0, nil, errors.New("could not confirm finalized block; retry")
+	}
+	indexed, err := index.ReplaceProjection(ctx, address, containers, events)
+	if err != nil {
+		log.Printf("index custody projection: %v", err)
+		return 0, nil, errors.New("custody projection unavailable")
+	}
+	return finalized.Height, indexed, nil
 }
