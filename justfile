@@ -16,5 +16,6 @@ shell:
 
 check: up
     docker compose exec -T api go test ./...
-    docker compose exec -T web npm run build -- --outDir /tmp/container-tracking-dist --emptyOutDir
+    docker compose exec -T web npm run typecheck
+    docker compose exec -T web npm run build
     docker compose exec -T web node -e "fetch('http://127.0.0.1:5173/api/health').then(async response => { const health = await response.json(); if (!response.ok || health.chainId !== 31337 || health.database !== 'ok') throw new Error(JSON.stringify(health)); console.log(health) })"

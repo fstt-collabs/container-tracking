@@ -39,7 +39,8 @@ cast chain-id
 forge build --root contracts
 go -C apps/api test ./...
 CGO_ENABLED=1 go -C apps/api test -race ./...
-npm --prefix apps/web run build -- --outDir /tmp/container-tracking-dist --emptyOutDir
+npm --prefix apps/web run typecheck
+npm --prefix apps/web run build
 ```
 
 The Compose recipes, such as `just up` and `just check`, run on the host.
@@ -73,7 +74,7 @@ The Compose recipes, such as `just up` and `just check`, run on the host.
 
 ## Check and stop
 
-`just check` runs the Go checks, builds the web app, and confirms that a request through Vite and Go reaches Anvil and PostgreSQL. Use `just logs` to follow service logs and `just down` to stop the stack. Without `just`, stop it with `docker compose --profile dev down`.
+`just check` runs the Go checks, type-checks and builds the web app, and confirms that a request through Vite and Go reaches Anvil and PostgreSQL. Use `just logs` to follow service logs and `just down` to stop the stack. Without `just`, stop it with `docker compose --profile dev down`.
 
 To run the registration integration test against Compose PostgreSQL, run:
 
