@@ -16,5 +16,6 @@ func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(c
 	router.HandleFunc("POST /api/finality/availability", finality.handle)
 	router.HandleFunc("GET /api/health", healthHandler(client, rpcURL, pingDB))
 	router.HandleFunc("GET /api/containers", finality.registrations(registry, index))
+	router.HandleFunc("GET /api/containers/{equipmentId}", finality.containerDetail(registry, index))
 	return router
 }

@@ -72,6 +72,24 @@ The Compose recipes, such as `just up` and `just check`, run on the host.
 
 5. Click **Refresh registrations** in the web app. `/api/containers` rebuilds the configured registry's PostgreSQL projection through the current finalized block and returns the indexed registrations. This local implementation rebuilds on read so a simulator or Anvil reset drops rows that are no longer finalized.
 
+## Read one container
+
+`GET /api/containers/{equipmentId}` returns one container from the same finalized PostgreSQL projection used by the list route. The response includes its equipment ID, owner, current custodian, an optional `pendingRecipient`, and the complete ordered finalized event history. Each history entry contains the contract event `type`, `blockNumber`, `logIndex`, and `transactionHash`. Unknown or malformed IDs return `404`; projection or RPC failures return `503`.
+
+```json
+{
+  "equipmentId": "0x...",
+  "owner": "0x...",
+  "custodian": "0x...",
+  "pendingRecipient": "0x...",
+  "history": [
+    {"type": "ContainerRegistered", "blockNumber": 42, "logIndex": 3, "transactionHash": "0x..."}
+  ]
+}
+```
+
+To inspect custody changes, submit a proposal from the current custodian and an acceptance from the pending recipient using the contract's `proposeCustodyTransfer(bytes32,address)` and `acceptCustodyTransfer(bytes32)` functions. Advance `/api/finality/round` through each transaction block, then request the equipment ID returned by `/api/containers`. The detail response shows a finalized proposal as `pendingRecipient` while the current custodian remains unchanged; after acceptance is finalized, the custodian changes and both events appear in history.
+
 See [Local consensus and contract execution](docs/consensus.md) for simulator commands and how they affect the finalized view.
 
 ## Check and stop

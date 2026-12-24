@@ -3,6 +3,7 @@ package registration
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,6 +31,23 @@ type Event struct {
 	Block             int64   `json:"blockNumber"`
 	LogIndex          int64   `json:"logIndex"`
 	Transaction       string  `json:"transactionHash"`
+}
+
+// HistoryEvent is the compact, ordered event representation returned by the detail API.
+type HistoryEvent struct {
+	Type            string `json:"type"`
+	BlockNumber     int64  `json:"blockNumber"`
+	LogIndex        int64  `json:"logIndex"`
+	TransactionHash string `json:"transactionHash"`
+}
+
+// ContainerDetail is the current finalized state and complete finalized event history.
+type ContainerDetail struct {
+	EquipmentID      string         `json:"equipmentId"`
+	Owner            string         `json:"owner"`
+	Custodian        string         `json:"custodian"`
+	PendingRecipient *string        `json:"pendingRecipient,omitempty"`
+	History          []HistoryEvent `json:"history"`
 }
 
 type Index struct {
@@ -257,4 +275,36 @@ func (i *Index) ReplaceProjection(
 	}
 
 	return indexed, nil
+}
+
+// Get reads the same finalized projection used by the list route.
+func (i *Index) Get(ctx context.Context, registry, equipmentID string) (ContainerDetail, bool, error) {
+	var detail ContainerDetail
+	// Read state and history in one statement so a concurrent rebuild cannot
+	// advance the history past the snapshot used for the current custodian.
+	err := i.db.QueryRow(ctx, `
+		SELECT r.equipment_id, r.owner_address, r.custodian_address, r.pending_custodian_address,
+			COALESCE((
+				SELECT json_agg(json_build_object(
+					'type', e.event_type,
+					'blockNumber', e.block_number,
+					'logIndex', e.log_index,
+					'transactionHash', e.transaction_hash
+				) ORDER BY e.block_number, e.log_index)
+				FROM container_events e
+				WHERE e.registry = r.registry AND e.equipment_id = r.equipment_id
+			), '[]'::json)
+		FROM container_registrations r
+		WHERE r.registry = $1 AND r.equipment_id = $2
+	`, registry, equipmentID).Scan(
+		&detail.EquipmentID, &detail.Owner, &detail.Custodian, &detail.PendingRecipient, &detail.History,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ContainerDetail{}, false, nil
+	}
+	if err != nil {
+		return ContainerDetail{}, false, err
+	}
+
+	return detail, true, nil
 }
