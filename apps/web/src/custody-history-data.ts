@@ -13,21 +13,6 @@ export type CustodyHistoryView = {
   history: CustodyHistoryEntry[]
 }
 
-type ApiHistoryEntry = {
-  type: 'ContainerRegistered' | 'CustodyTransferProposed' | 'CustodyTransferAccepted'
-  blockNumber: number
-  logIndex: number
-  transactionHash: string
-}
-
-type ApiCustodyHistory = {
-  equipmentId: string
-  owner: string
-  custodian: string
-  pendingRecipient?: string
-  history: ApiHistoryEntry[]
-}
-
 const eventTypes = {
   ContainerRegistered: 'registration',
   CustodyTransferProposed: 'proposal',
@@ -40,7 +25,8 @@ const transactionHashPattern = /^0x[\da-f]{64}$/i
 
 /** Validates and maps the finalized API DTO into the labels used by the page. */
 export function parseCustodyHistoryResponse(value: unknown, equipmentId: string): CustodyHistoryView | null {
-  if (!equipmentIdPattern.test(equipmentId) || !isRecord(value) || value.equipmentId !== equipmentId ||
+  if (!equipmentIdPattern.test(equipmentId) || !isRecord(value) ||
+    typeof value.equipmentId !== 'string' || value.equipmentId.toLowerCase() !== equipmentId.toLowerCase() ||
     typeof value.owner !== 'string' || !addressPattern.test(value.owner) ||
     typeof value.custodian !== 'string' || !addressPattern.test(value.custodian) ||
     (value.pendingRecipient !== undefined &&
@@ -64,7 +50,7 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
   }
 
   return {
-    equipmentId,
+    equipmentId: value.equipmentId,
     owner: value.owner,
     custodian: value.custodian,
     ...(value.pendingRecipient === undefined ? {} : { pendingRecipient: value.pendingRecipient }),

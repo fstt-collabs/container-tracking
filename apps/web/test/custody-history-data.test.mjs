@@ -57,6 +57,12 @@ test('accepts an empty finalized history with no pending recipient', () => {
   assert.deepEqual(view, { equipmentId, owner, custodian, history: [] })
 })
 
+test('accepts the canonical API response for an uppercase detail URL', () => {
+  const response = { equipmentId, owner, custodian, history: [] }
+
+  assert.deepEqual(parseCustodyHistoryResponse(response, equipmentId.toUpperCase()), response)
+})
+
 test('orders events by block and log index without mutating the input', () => {
   const history = [
     { type: 'acceptance', blockNumber: 4, logIndex: 1, transactionHash: '0xaccept' },
