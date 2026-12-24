@@ -279,11 +279,26 @@ func (i *Index) ReplaceProjection(
 
 // Get reads the same finalized projection used by the list route.
 func (i *Index) Get(ctx context.Context, registry, equipmentID string) (ContainerDetail, bool, error) {
-	var container Container
+	var detail ContainerDetail
+	// Read state and history in one statement so a concurrent rebuild cannot
+	// advance the history past the snapshot used for the current custodian.
 	err := i.db.QueryRow(ctx, `
-		SELECT equipment_id, owner_address, custodian_address, pending_custodian_address
-		FROM container_registrations WHERE registry = $1 AND equipment_id = $2
-	`, registry, equipmentID).Scan(&container.EquipmentID, &container.Owner, &container.Custodian, &container.PendingCustodian)
+		SELECT r.equipment_id, r.owner_address, r.custodian_address, r.pending_custodian_address,
+			COALESCE((
+				SELECT json_agg(json_build_object(
+					'type', e.event_type,
+					'blockNumber', e.block_number,
+					'logIndex', e.log_index,
+					'transactionHash', e.transaction_hash
+				) ORDER BY e.block_number, e.log_index)
+				FROM container_events e
+				WHERE e.registry = r.registry AND e.equipment_id = r.equipment_id
+			), '[]'::json)
+		FROM container_registrations r
+		WHERE r.registry = $1 AND r.equipment_id = $2
+	`, registry, equipmentID).Scan(
+		&detail.EquipmentID, &detail.Owner, &detail.Custodian, &detail.PendingRecipient, &detail.History,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ContainerDetail{}, false, nil
 	}
@@ -291,29 +306,5 @@ func (i *Index) Get(ctx context.Context, registry, equipmentID string) (Containe
 		return ContainerDetail{}, false, err
 	}
 
-	rows, err := i.db.Query(ctx, `
-		SELECT event_type, block_number, log_index, transaction_hash
-		FROM container_events WHERE registry = $1 AND equipment_id = $2
-		ORDER BY block_number, log_index
-	`, registry, equipmentID)
-	if err != nil {
-		return ContainerDetail{}, false, err
-	}
-	defer rows.Close()
-
-	history := make([]HistoryEvent, 0)
-	for rows.Next() {
-		var event HistoryEvent
-		if err := rows.Scan(&event.Type, &event.BlockNumber, &event.LogIndex, &event.TransactionHash); err != nil {
-			return ContainerDetail{}, false, err
-		}
-		history = append(history, event)
-	}
-	if err := rows.Err(); err != nil {
-		return ContainerDetail{}, false, err
-	}
-	return ContainerDetail{
-		EquipmentID: container.EquipmentID, Owner: container.Owner, Custodian: container.Custodian,
-		PendingRecipient: container.PendingCustodian, History: history,
-	}, true, nil
+	return detail, true, nil
 }
