@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "react-router dev",
     "build": "react-router build",
-    "typecheck": "react-router typegen && tsc --noEmit"
+    "typecheck": "react-router typegen && tsc --noEmit",
+    "test:unit": "node --experimental-strip-types --test test/custody-history-data.test.mjs test/load-custody-history.test.mjs"
   },
   "dependencies": {
     "@react-router/node": "^7.18.8",
