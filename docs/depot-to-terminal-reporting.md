@@ -13,3 +13,9 @@ Operators use the operational container number, `TSTU0000210` in this example. D
 For the pilot, trim surrounding whitespace and match the number case-insensitively against the registered container. The internal equipment ID still identifies the container behind its stable detail link. The movement ID identifies this particular leg and prevents successive trips of the same container from being mixed. If several moves match a container number, use the facility and dispatch or appointment reference to identify the intended move before filing a report. Escalate unresolved mismatches to dispatch or operations.
 
 Dispatch references, appointments and gate receipts are optional lookup or evidence references. A shipment record is unnecessary for this move.
+
+## Dispatch plans the move
+
+The dispatcher at Pilot Dispatch creates the plan before the truck is sent. They already have the assigned container number, named origin and destination, and any local work-order reference. At 08:00, dispatch records the road movement for `TSTU0000210` from North Depot to Rail Terminal with optional work-order reference `DSP-021`. The plan is visible as soon as dispatch saves it.
+
+The work order is evidence of the assignment. Operations sees the planned route and that gate reports are pending. The dispatcher may share the container number and movement details with both facilities so that each can locate the correct plan when the truck arrives.
