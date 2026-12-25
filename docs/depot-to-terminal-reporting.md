@@ -45,3 +45,9 @@ Use the DCSA terms **equipment**, **gate-out** and **gate-in** for passages of t
 The occurrence time is the time of passage supplied by the reporter. The recorded time is set by the server when it accepts the entry. The examples show both times on 15 December 2026 at UTC+01:00. Keep both instants and show their time zone or offset to readers.
 
 This vocabulary supports consistent labels. Local roles, permissions and correction rules below are pilot decisions. The application data model is defined by the follow-up implementation.
+
+## Missing gate-in report
+
+If the terminal report is absent at the 10:00 review, show **Awaiting gate-in report**. The last reported checkpoint remains North Depot at 08:18, recorded at 08:22. The planned destination is still Rail Terminal.
+
+The label describes a gap in reporting. The current physical location is unknown from these records. Operations asks the terminal to check its gate log using the container number and any appointment reference. If the facility cannot confirm an admission, the wait state persists. The pilot uses a manual follow-up point, with no universal overdue threshold.
