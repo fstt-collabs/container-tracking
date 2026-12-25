@@ -51,3 +51,9 @@ This vocabulary supports consistent labels. Local roles, permissions and correct
 If the terminal report is absent at the 10:00 review, show **Awaiting gate-in report**. The last reported checkpoint remains North Depot at 08:18, recorded at 08:22. The planned destination is still Rail Terminal.
 
 The label describes a gap in reporting. The current physical location is unknown from these records. Operations asks the terminal to check its gate log using the container number and any appointment reference. If the facility cannot confirm an admission, the wait state persists. The pilot uses a manual follow-up point, with no universal overdue threshold.
+
+## Late gate-in report
+
+In the exception walkthrough, the terminal finds the gate record after the 10:00 review. At 12:40, a terminal operator files a gate-in with an initially transcribed occurrence time of 09:14 and reference `TRM-021-IN`.
+
+Accept the report for its earlier occurrence time, clear **Awaiting gate-in report**, and show Rail Terminal as the latest reported checkpoint. Show the submitted occurrence time of 09:14 alongside the server-recorded time of 12:40 and the terminal as source. The gap is a reporting delay. It supplies no evidence that the truck itself arrived late.
