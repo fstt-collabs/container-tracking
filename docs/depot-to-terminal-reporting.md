@@ -37,3 +37,11 @@ In the on-time walkthrough, the terminal records the 09:12 gate-in at 09:16 with
 The operations reviewer opens the container history by operational number as soon as the plan or a report is available. The reviewer sees the planned route and, for each recorded checkpoint, the facility, reporting organization, reported occurrence time, time of entry and any evidence reference. The reviewer can compare a report with its source record through the issuing facility. This review is a read of the current records and does not create a gate event.
 
 For this leg, show the effective terminal report as the latest checkpoint when it exists. Otherwise, show the effective depot report or the plan with both checkpoints pending. Report entry order alone cannot move the last reported checkpoint back to the depot.
+
+## Vocabulary and timestamps
+
+Use the DCSA terms **equipment**, **gate-out** and **gate-in** for passages of the empty container. A dispatch plan describes an expected move. A gate report describes a passage its source reports as having occurred. DCSA's equipment event model distinguishes planned and actual events, as well as event occurrence and event entry creation. [DCSA Track & Trace](https://dcsa.org/standards/track-and-trace) · [DCSA Information Model, equipment events](https://reference.dcsa.org/files/content/standards/guidelines/information-model-2022-1/dcsa-information-model-2022-1.pdf#page=100)
+
+The occurrence time is the time of passage supplied by the reporter. The recorded time is set by the server when it accepts the entry. The examples show both times on 15 December 2026 at UTC+01:00. Keep both instants and show their time zone or offset to readers.
+
+This vocabulary supports consistent labels. Local roles, permissions and correction rules below are pilot decisions. The application data model is defined by the follow-up implementation.
