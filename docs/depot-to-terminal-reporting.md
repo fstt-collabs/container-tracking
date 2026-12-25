@@ -19,3 +19,9 @@ Dispatch references, appointments and gate receipts are optional lookup or evide
 The dispatcher at Pilot Dispatch creates the plan before the truck is sent. They already have the assigned container number, named origin and destination, and any local work-order reference. At 08:00, dispatch records the road movement for `TSTU0000210` from North Depot to Rail Terminal with optional work-order reference `DSP-021`. The plan is visible as soon as dispatch saves it.
 
 The work order is evidence of the assignment. Operations sees the planned route and that gate reports are pending. The dispatcher may share the container number and movement details with both facilities so that each can locate the correct plan when the truck arrives.
+
+## Depot reports gate-out
+
+The North Depot gate operator observes the empty container leaving and can report the departure once the gate passage is in the local record. The operator has the physical container number and can use the dispatch reference to disambiguate the movement. A depot gate-log entry or equipment interchange receipt (EIR), where the site issues one, is a candidate reference.
+
+In the walkthrough, `TSTU0000210` passes the depot gate at 08:18. The depot operator records the passage at 08:22 with reference `DEP-021-OUT`. Operations now sees North Depot as the last reported checkpoint and sees that a terminal gate-in report is awaited.
