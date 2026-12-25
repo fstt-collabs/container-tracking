@@ -57,3 +57,14 @@ The label describes a gap in reporting. The current physical location is unknown
 In the exception walkthrough, the terminal finds the gate record after the 10:00 review. At 12:40, a terminal operator files a gate-in with an initially transcribed occurrence time of 09:14 and reference `TRM-021-IN`.
 
 Accept the report for its earlier occurrence time, clear **Awaiting gate-in report**, and show Rail Terminal as the latest reported checkpoint. Show the submitted occurrence time of 09:14 alongside the server-recorded time of 12:40 and the terminal as source. The gap is a reporting delay. It supplies no evidence that the truck itself arrived late.
+
+## Correction authority
+
+| Record | Who can correct it in the pilot | Scope |
+| --- | --- | --- |
+| Dispatch plan | Authorized dispatcher from the planning organization | Fix dispatch reference or planning details before gate reports exist. Once a report exists, preserve the container and endpoints used to attribute it and escalate a wrongly assigned plan. |
+| Depot gate-out | Authorized depot reporter for the original reporting organization and origin facility | Correct its own report. A different staff member at the same authorized facility may correct it on a later shift. |
+| Terminal gate-in | Authorized terminal reporter for the original reporting organization and destination facility | Correct its own report under the same facility rule. |
+| Operations review | Operations reviewer with read access | Request a correction and inspect the audit trail. |
+
+The server derives the reporting organization and facility from the authenticated reporter and checks them against the relevant movement endpoint and original report. A dispatcher, a reviewer, and a reporter from another facility have no gate-report correction authority. A report tied to the wrong container, movement or checkpoint needs escalation to the issuing facility and operations. The ordinary correction flow preserves those links.
