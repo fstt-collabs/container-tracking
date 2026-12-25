@@ -5,3 +5,11 @@ This pilot follows one planned empty-container truck move from a depot to a term
 The walkthrough uses synthetic organizations, references and times. It is a desk review of who knows what at each step. See [issue #21](https://github.com/fstt-collabs/container-tracking/issues/21) for the acceptance criteria and [project scope](scope.md) for the full container life cycle.
 
 Sample movement `MOVE-021` runs from North Depot to Rail Terminal on 15 December 2026. The road leg ends at terminal gate-in. The sample stops there, before any onward rail leg.
+
+## Container and movement identifiers
+
+Operators use the operational container number, `TSTU0000210` in this example. Dispatch takes it from the registered container assignment. Each gate reads the number from the container or its local gate record and matches it to the assigned move. Operations uses the same number to search the container history.
+
+For the pilot, trim surrounding whitespace and match the number case-insensitively against the registered container. The internal equipment ID still identifies the container behind its stable detail link. The movement ID identifies this particular leg and prevents successive trips of the same container from being mixed. If several moves match a container number, use the facility and dispatch or appointment reference to identify the intended move before filing a report. Escalate unresolved mismatches to dispatch or operations.
+
+Dispatch references, appointments and gate receipts are optional lookup or evidence references. A shipment record is unnecessary for this move.
