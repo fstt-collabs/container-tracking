@@ -31,3 +31,9 @@ In the walkthrough, `TSTU0000210` passes the depot gate at 08:18. The depot oper
 The Rail Terminal gate operator observes the empty container being admitted and can report the event once the terminal has logged the passage. The operator has the container number and may use an appointment reference to match the existing movement. A terminal gate-log entry, interchange receipt or admission ticket can supply a reference if available.
 
 In the on-time walkthrough, the terminal records the 09:12 gate-in at 09:16 with reference `TRM-021-IN`. Operations now sees Rail Terminal as the last reported checkpoint and the gate-in wait clears for this move. The planned destination and the reported passage are both visible. Each gate report can be recorded with a missing evidence reference when the operator has confirmed the passage.
+
+## Operations reviews the history
+
+The operations reviewer opens the container history by operational number as soon as the plan or a report is available. The reviewer sees the planned route and, for each recorded checkpoint, the facility, reporting organization, reported occurrence time, time of entry and any evidence reference. The reviewer can compare a report with its source record through the issuing facility. This review is a read of the current records and does not create a gate event.
+
+For this leg, show the effective terminal report as the latest checkpoint when it exists. Otherwise, show the effective depot report or the plan with both checkpoints pending. Report entry order alone cannot move the last reported checkpoint back to the depot.
