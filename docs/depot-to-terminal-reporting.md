@@ -25,3 +25,9 @@ The work order is evidence of the assignment. Operations sees the planned route 
 The North Depot gate operator observes the empty container leaving and can report the departure once the gate passage is in the local record. The operator has the physical container number and can use the dispatch reference to disambiguate the movement. A depot gate-log entry or equipment interchange receipt (EIR), where the site issues one, is a candidate reference.
 
 In the walkthrough, `TSTU0000210` passes the depot gate at 08:18. The depot operator records the passage at 08:22 with reference `DEP-021-OUT`. Operations now sees North Depot as the last reported checkpoint and sees that a terminal gate-in report is awaited.
+
+## Terminal reports gate-in
+
+The Rail Terminal gate operator observes the empty container being admitted and can report the event once the terminal has logged the passage. The operator has the container number and may use an appointment reference to match the existing movement. A terminal gate-log entry, interchange receipt or admission ticket can supply a reference if available.
+
+In the on-time walkthrough, the terminal records the 09:12 gate-in at 09:16 with reference `TRM-021-IN`. Operations now sees Rail Terminal as the last reported checkpoint and the gate-in wait clears for this move. The planned destination and the reported passage are both visible. Each gate report can be recorded with a missing evidence reference when the operator has confirmed the passage.
