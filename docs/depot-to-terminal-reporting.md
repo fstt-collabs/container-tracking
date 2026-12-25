@@ -74,3 +74,9 @@ The server derives the reporting organization and facility from the authenticate
 At 13:05, the terminal supervisor checks receipt `TRM-021-IN`, finds that the 09:14 entry was a transcription error, and appends a correction with the actual occurrence time of 09:12. Operations sees **Corrected** on the effective terminal checkpoint, the corrected occurrence time, its reporting source, and the correction entry time. The history still shows the original 09:14 value, the 12:40 entry time, its source and reference, and the reason for the revision.
 
 Keep the original report and each revision. A correction references the current effective version and carries the replacement occurrence time, evidence reference if available, reason, author, source facility and organization, and its own server-recorded time. If two corrections target the same version, keep a single accepted successor and ask the second reporter to reload before submitting another correction. Make the original and all accepted revisions inspectable for both gate checkpoints.
+
+## Operational reports and finalized custody
+
+Keep the plan, gate reports, and corrections in PostgreSQL. The container detail shows them alongside finalized registration and custody events. A reported gate passage describes a facility's observation. Only finalized contract events establish current registered custody and supply chain transaction references. A gate report leaves the custodian unchanged and emits no contract event.
+
+Display operational source and times with the facility reports. Display block, log and transaction references with the finalized custody history. If a contract event has no occurrence timestamp, preserve its block and log order in that history without assigning it a position in the sequence of facility passage times. See the [custody handover walkthrough](custody-handover-demo.md) for the finalized view.
