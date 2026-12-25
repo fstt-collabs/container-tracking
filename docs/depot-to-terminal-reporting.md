@@ -68,3 +68,9 @@ Accept the report for its earlier occurrence time, clear **Awaiting gate-in repo
 | Operations review | Operations reviewer with read access | Request a correction and inspect the audit trail. |
 
 The server derives the reporting organization and facility from the authenticated reporter and checks them against the relevant movement endpoint and original report. A dispatcher, a reviewer, and a reporter from another facility have no gate-report correction authority. A report tied to the wrong container, movement or checkpoint needs escalation to the issuing facility and operations. The ordinary correction flow preserves those links.
+
+## What a reader sees after a correction
+
+At 13:05, the terminal supervisor checks receipt `TRM-021-IN`, finds that the 09:14 entry was a transcription error, and appends a correction with the actual occurrence time of 09:12. Operations sees **Corrected** on the effective terminal checkpoint, the corrected occurrence time, its reporting source, and the correction entry time. The history still shows the original 09:14 value, the 12:40 entry time, its source and reference, and the reason for the revision.
+
+Keep the original report and each revision. A correction references the current effective version and carries the replacement occurrence time, evidence reference if available, reason, author, source facility and organization, and its own server-recorded time. If two corrections target the same version, keep a single accepted successor and ask the second reporter to reload before submitting another correction. Make the original and all accepted revisions inspectable for both gate checkpoints.
