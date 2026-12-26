@@ -10,7 +10,9 @@ Use the [pilot workflow](depot-to-terminal-reporting.md) with the local API thro
 | POST /api/movements/{id}/reports | kind, occurredAt, optional evidenceReference | 201 with a report |
 | POST /api/reports/{id}/corrections | occurredAt, reason, optional evidenceReference | 201 with the new version |
 
-Search trims spaces and ignores case. Use the returned equipmentId for the existing /containers/{equipmentId} detail link. Show each trip separately using its id, even when dispatch references repeat. For this pilot the origin is north-depot and the destination is rail-terminal.
+Supply exactly one number. Search trims spaces and ignores case. Use the returned equipmentId for the existing /containers/{equipmentId} detail link. Show each trip separately using its id, even when dispatch references repeat. For this pilot the origin is north-depot and the destination is rail-terminal.
+
+The server records the dispatcher, planning organization and creation time. Send movement and report IDs exactly as returned. Dispatch and evidence references are optional. The API trims surrounding whitespace, treats blank references as absent and rejects embedded control characters. A correction requires a nonblank reason.
 
 ## Example for the container page
 
@@ -21,6 +23,7 @@ A new movement has status planned, no reports and null checkpoint IDs. A departu
   "movements": [{
     "id":"42", "equipmentId":"0x4d53435531323334353637000000000000000000000000000000000000000000",
     "mode":"road", "dispatchReference":"DSP-021",
+    "plannedBy":"dispatcher", "planningOrganizationId":"pilot-dispatch", "plannedAt":"2026-12-15T08:00:00+01:00",
     "origin":{"id":"north-depot","name":"North Depot"},
     "destination":{"id":"rail-terminal","name":"Rail Terminal"},
     "status":"gate_in_reported", "latestReportId":"73",
@@ -39,11 +42,30 @@ A new movement has status planned, no reports and null checkpoint IDs. A departu
 
 Errors carry code and message. Handle 400 invalid input, 401 missing or invalid token, 403 wrong role or endpoint, 404 missing record, 409 ambiguous number, duplicate gate or stale revision, and 503 unavailable dependencies. For a stale revision reload before correcting the effective report. Keep custody events in block and log order on a separate timeline.
 
+| HTTP | Code | Next action |
+| --- | --- | --- |
+| 409 | ambiguous | Resolve the matching registrations before selecting a container. |
+| 409 | duplicate_gate | Inspect the existing gate entry and correct it if needed. |
+| 409 | stale_report | Reload and review the latest version before sending a new correction. |
+| 413 | payload_too_large | Reduce the JSON request to at most 16 KiB. |
+
 ## Run the local demo
 
 Follow the [registration setup](../README.md#register-a-container) for MSCU1234567. In the ignored host .env file keep the registry address, set MOVEMENT_DEMO=true and fill all five DEMO_*_TOKEN values from .env.example with distinct random strings. Generate each with `[guid]::NewGuid().ToString('N')` in PowerShell. Use plain unquoted values for this example. Duplicate or missing tokens prevent startup. These credentials are for local development only. Keep them out of source control, screenshots and web bundles.
 
 Run `docker compose up -d --wait api`. An API restart can reset simulated finality. Repeat the README finality rounds through the registration receipt block if needed. Restarting Anvil clears its chain. PostgreSQL persists, so replaying an identical registration with the same registry, equipment ID and transaction hash can expose previous demo trips. Use a fresh container number for an isolated run.
+
+### Automated walkthrough
+
+With the stack idle and the registration finalized, run this from the repository root in PowerShell.
+
+```powershell
+.\scripts\verify-movement.ps1 -Number MSCU1234567 -Port 5173
+```
+
+Each run creates a persistent trip, even if a later check fails. The script prints the trip ID, verifies that the terminal arrival supersedes the departure as the latest checkpoint, checks a second operator's correction and rejects unauthorized or stale writes. It compares the finalized custody detail before and after the run. It does not deploy contracts or advance the chain.
+
+### Manual walkthrough
 
 Run these blocks in one PowerShell window from the repository root. Dispatch plans the move, the two reporters submit their own observed times and operations reads the trip. The API assigns the source and entry time.
 
