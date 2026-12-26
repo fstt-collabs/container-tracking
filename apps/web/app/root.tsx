@@ -6,6 +6,7 @@ import {
   ScrollRestoration,
 } from 'react-router'
 import { DemoSession } from '../src/DemoSession'
+import '../src/history.css'
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
