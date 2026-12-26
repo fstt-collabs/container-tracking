@@ -83,7 +83,7 @@ WHERE m.registry=$1 AND r.id=$2 FOR UPDATE OF r`, s.registry, target).Scan(&r.Mo
 	if err != nil {
 		return Report{}, err
 	}
-	if active[equipment] != registrationTx {
+	if current, ok := active[equipment]; !ok || current != registrationTx {
 		return Report{}, ErrMissing
 	}
 	if !actor.canReport(r.Kind, origin, destination) {
