@@ -50,6 +50,12 @@ services:
       CHAIN_RPC_URL: http://chain:8545
       DATABASE_URL: *database-url
       CONTAINER_REGISTRY_ADDRESS: ${CONTAINER_REGISTRY_ADDRESS:-}
+      MOVEMENT_DEMO: ${MOVEMENT_DEMO:-false}
+      DEMO_DISPATCH_TOKEN: ${DEMO_DISPATCH_TOKEN:-}
+      DEMO_DEPOT_TOKEN: ${DEMO_DEPOT_TOKEN:-}
+      DEMO_TERMINAL_TOKEN: ${DEMO_TERMINAL_TOKEN:-}
+      DEMO_SUPERVISOR_TOKEN: ${DEMO_SUPERVISOR_TOKEN:-}
+      DEMO_OPS_TOKEN: ${DEMO_OPS_TOKEN:-}
     volumes:
       - ./apps/api:/workspace/apps/api:z
       - go-build:/home/dev/.cache/go-build
