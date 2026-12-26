@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+const passageDate = '2025-12-15'
+
 function fixture() {
   if (!process.env.TRACEABILITY_E2E_CONTAINER || !process.env.TRACEABILITY_E2E_URL) {
     throw new Error('Run npm run test:e2e to create the disposable demo stack')
@@ -13,7 +15,7 @@ async function useRole(page, role) {
 
   await page.getByRole('button', { name: /^(Demo access|.+ · Switch)$/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Demo access' })
-  await dialog.getByLabel('Role').selectOption(role)
+  await dialog.getByRole('combobox').selectOption(role)
   await dialog.getByLabel('Demo token').fill(token)
   await dialog.getByRole('button', { name: 'Use role' }).click()
   await expect(dialog).toBeHidden()
@@ -124,7 +126,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
   const departure = await test.step('North Depot files gate-out for the selected trip', async () => {
     await useRole(page, 'DEPOT')
     await expect(reports.getByRole('combobox', { name: /^Road trip/ })).toHaveValue(trip.id)
-    await fillGate(reports, 'Report gate-out', '2026-12-15T08:18:00', 'DEP-023-OUT')
+    await fillGate(reports, 'Report gate-out', passageDate + 'T08:18:00', 'DEP-023-OUT')
     const filed = await submitForm(page, 'Save gate-out', tripReportsPath)
     expect(filed).toMatchObject({
       kind: 'gate_out', movementId: trip.id, facilityId: 'north-depot',
@@ -137,7 +139,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
   await test.step('Operations sees the last depot checkpoint and the missing gate-in', async () => {
     await useRole(page, 'OPS')
     await expect(timeline.getByText('Awaiting gate-in report', { exact: true })).toBeVisible()
-    await expect(timeline.getByText('Last reported at North Depot · 2026-12-15 07:18:00 UTC')).toBeVisible()
+    await expect(timeline.getByText(`Last reported at North Depot · ${passageDate} 07:18:00 UTC`)).toBeVisible()
     await expect(timeline.getByText('Current location is unknown until the next report.')).toBeVisible()
     await expect(timeline.getByText('Report #' + departure.id, { exact: true })).toBeVisible()
     await expect(timeline.getByText('No report yet', { exact: true })).toBeVisible()
@@ -147,17 +149,17 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
   const original = await test.step('Rail Terminal records a late gate-in for the same trip', async () => {
     await useRole(page, 'TERMINAL')
     await expect(reports.getByRole('combobox', { name: /^Road trip/ })).toHaveValue(trip.id)
-    await fillGate(reports, 'Report gate-in', '2026-12-15T09:14:00', 'TRM-023-IN')
+    await fillGate(reports, 'Report gate-in', passageDate + 'T09:14:00', 'TRM-023-IN')
     const filed = await submitForm(page, 'Save gate-in', tripReportsPath)
     expect(filed).toMatchObject({
       kind: 'gate_in', movementId: trip.id, facilityId: 'rail-terminal',
       organizationId: 'terminal-org', authorId: 'terminal-1', evidenceReference: 'TRM-023-IN',
     })
-    expect(new Date(filed.occurredAt).toISOString()).toBe('2026-12-15T08:14:00.000Z')
+    expect(new Date(filed.occurredAt).toISOString()).toBe(passageDate + 'T08:14:00.000Z')
     expect(Date.parse(filed.recordedAt)).toBeGreaterThan(Date.parse(filed.occurredAt))
     await expect(timeline.getByText('Gate-in reported', { exact: true })).toBeVisible()
     await expect(timeline.getByText('Awaiting gate-in report', { exact: true })).toHaveCount(0)
-    await expect(timeline.getByText('Last reported at Rail Terminal · 2026-12-15 08:14:00 UTC')).toBeVisible()
+    await expect(timeline.getByText(`Last reported at Rail Terminal · ${passageDate} 08:14:00 UTC`)).toBeVisible()
     return filed
   })
 
@@ -168,13 +170,13 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await useRole(page, 'OPS')
     await expect(terminal.getByText('terminal-org · terminal-1', { exact: true })).toBeVisible()
     await expect(terminal.getByText('TRM-023-IN', { exact: true })).toBeVisible()
-    await expectReportTimes(terminal, original, '2026-12-15 08:14:00 UTC')
+    await expectReportTimes(terminal, original, passageDate + ' 08:14:00 UTC')
     await expect(reports.getByText('Correct gate-in', { exact: true })).toHaveCount(0)
   })
 
   const correctionPath = '/api/reports/' + original.id + '/corrections'
   const correction = {
-    occurredAt: '2026-12-15T09:12:00+01:00',
+    occurredAt: passageDate + 'T09:12:00+01:00',
     evidenceReference: original.evidenceReference,
     reason: 'Checked terminal receipt',
   }
@@ -190,7 +192,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
 
   const revision = await test.step('A second operator at Rail Terminal corrects the effective gate-in', async () => {
     await useRole(page, 'SUPERVISOR')
-    await fillGate(reports, 'Correct gate-in', '2026-12-15T09:12:00', correction.evidenceReference)
+    await fillGate(reports, 'Correct gate-in', passageDate + 'T09:12:00', correction.evidenceReference)
     await reports.getByLabel('Correction reason').fill(correction.reason)
     const filed = await submitForm(page, 'Save correction', correctionPath)
     expect(filed).toMatchObject({
@@ -199,9 +201,9 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
       reason: correction.reason, correctsReportId: original.id,
     })
     expect(filed.id).not.toBe(original.id)
-    expect(new Date(filed.occurredAt).toISOString()).toBe('2026-12-15T08:12:00.000Z')
+    expect(new Date(filed.occurredAt).toISOString()).toBe(passageDate + 'T08:12:00.000Z')
     expect(Date.parse(filed.recordedAt)).toBeGreaterThanOrEqual(Date.parse(original.recordedAt))
-    await expect(timeline.getByText('Last reported at Rail Terminal · 2026-12-15 08:12:00 UTC · Corrected')).toBeVisible()
+    await expect(timeline.getByText(`Last reported at Rail Terminal · ${passageDate} 08:12:00 UTC · Corrected`)).toBeVisible()
     return filed
   })
 
@@ -220,16 +222,29 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     expect(saved.reports).toEqual([departure, original, revision])
   })
 
-  await test.step('Reload preserves the selected trip and asks for demo access again', async () => {
+  await test.step('Reload preserves the selected trip even after a newer trip is planned', async () => {
+    const response = await request.post('/api/movements', {
+      headers: roleHeaders('DISPATCH'),
+      data: {
+        equipmentId: container.equipmentId,
+        originId: 'north-depot',
+        destinationId: 'rail-terminal',
+        dispatchReference: 'DSP-024',
+      },
+    })
+    expect(response.status()).toBe(201)
+    const newer = await response.json()
+
     await page.reload()
     await expect(page).toHaveURL(url => url.pathname === detailPath && url.searchParams.get('trip') === trip.id)
     await expect(reports.getByRole('button', { name: 'Access reports' })).toBeVisible()
     await expectCustody(page, container)
     await useRole(page, 'OPS')
+    await expect(reports.locator('option').first()).toHaveAttribute('value', newer.id)
     await expect(reports.getByRole('combobox', { name: /^Road trip/ })).toHaveValue(trip.id)
-    await expect(timeline.getByText('Last reported at Rail Terminal · 2026-12-15 08:12:00 UTC · Corrected')).toBeVisible()
+    await expect(timeline.getByText(`Last reported at Rail Terminal · ${passageDate} 08:12:00 UTC · Corrected`)).toBeVisible()
     await expect(terminal.getByText('Corrected', { exact: true })).toBeVisible()
-    await expectReportTimes(terminal, revision, '2026-12-15 08:12:00 UTC')
+    await expectReportTimes(terminal, revision, passageDate + ' 08:12:00 UTC')
   })
 
   await test.step('The audit trail keeps the original and effective version with their sources', async () => {
@@ -241,7 +256,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(first.getByRole('heading')).toHaveText('Original #' + original.id)
     await expect(first.getByText('terminal-org · terminal-1', { exact: true })).toBeVisible()
     await expect(first.getByText(original.evidenceReference, { exact: true })).toBeVisible()
-    await expectReportTimes(first, original, '2026-12-15 08:14:00 UTC')
+    await expectReportTimes(first, original, passageDate + ' 08:14:00 UTC')
 
     const second = versions.nth(1)
     await expect(second.getByRole('heading')).toHaveText(
@@ -250,7 +265,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(second.getByText('terminal-org · terminal-2', { exact: true })).toBeVisible()
     await expect(second.getByText(revision.evidenceReference, { exact: true })).toBeVisible()
     await expect(second.getByText(revision.reason, { exact: true })).toBeVisible()
-    await expectReportTimes(second, revision, '2026-12-15 08:12:00 UTC')
+    await expectReportTimes(second, revision, passageDate + ' 08:12:00 UTC')
   })
 
   await test.step('Custody retains the same owner, custodian and finalized events', async () => {
@@ -265,6 +280,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
 test('operations can recover from an unmatched container number', async ({ page }) => {
   const container = fixture()
   await page.goto('/containers')
+  await expect(page.getByRole('link', { name: container.number + ' →', exact: true })).toBeVisible()
   await useRole(page, 'OPS')
   const number = page.getByRole('searchbox', { name: 'Container number' })
   const search = page.getByRole('button', { name: 'Search', exact: true })
