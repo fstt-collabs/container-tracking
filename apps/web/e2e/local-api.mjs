@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises'
+
 async function requestJSON(baseURL, path, signal, payload) {
   const response = await fetch(new URL(path, baseURL), {
     signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
@@ -26,9 +28,19 @@ export async function finalizeThrough(baseURL, target, signal) {
   }
 }
 
-export async function checkHealth(baseURL, signal) {
-  const health = await requestJSON(baseURL, '/api/health', signal)
-  if (health.status !== 'ok' || health.chainId !== 31337 || health.database !== 'ok') {
-    throw new Error('Expected Vite to reach Go, PostgreSQL and the disposable Anvil chain')
+export async function waitForHealth(baseURL, signal) {
+  const startup = AbortSignal.any([signal, AbortSignal.timeout(300_000)])
+  let lastFailure
+  while (!startup.aborted) {
+    try {
+      const health = await requestJSON(baseURL, '/api/health', startup)
+      if (health.status === 'ok' && health.chainId === 31337 && health.database === 'ok') return
+      lastFailure = new Error('Unexpected health response')
+    } catch (error) {
+      lastFailure = error
+    }
+    if (!startup.aborted) await delay(1000, undefined, { signal })
   }
+  signal.throwIfAborted()
+  throw new Error('Vite could not reach Go, PostgreSQL and Anvil within 5 minutes. ' + lastFailure?.message)
 }

@@ -36,7 +36,7 @@ export function demoStack(signal) {
 
   async function startApplication(registry) {
     env.CONTAINER_REGISTRY_ADDRESS = registry
-    await compose(['up', '-d', '--build', '--wait', '--wait-timeout', '180', 'api', 'web'])
+    await compose(['up', '-d', '--build', 'api', 'web'])
   }
 
   async function cleanup() {
