@@ -37,4 +37,6 @@ The first release covers the workflow with manually recorded milestones, a searc
 3. Clear the hold after reinspection. The approved carrier accepts custody. Show the actors and the transaction for each decision.
 4. Return the container empty and assign it again. Show the new trip alongside the old trip in the same asset history, then take the asset out of service and retire it.
 
+The [depot-to-terminal reporting workflow](depot-to-terminal-reporting.md) covers the first road leg, including dispatch, gate reports, and operations review.
+
 The prototype excludes live GPS or carrier integrations, route optimization, payments, and customs or legal-title systems.
