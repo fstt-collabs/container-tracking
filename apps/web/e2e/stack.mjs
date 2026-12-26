@@ -30,5 +30,18 @@ export function demoStack(signal) {
     return 'http://' + binding
   }
 
-  return { project, env, compose, webURL }
+  async function startInfrastructure() {
+    await compose(['up', '-d', '--wait', '--wait-timeout', '120', 'chain', 'db'])
+  }
+
+  async function startApplication(registry) {
+    env.CONTAINER_REGISTRY_ADDRESS = registry
+    await compose(['up', '-d', '--build', '--wait', '--wait-timeout', '180', 'api', 'web'])
+  }
+
+  async function cleanup() {
+    await compose(['down', '--volumes', '--remove-orphans', '--rmi', 'local'], { signal: undefined })
+  }
+
+  return { project, env, compose, webURL, startInfrastructure, startApplication, cleanup }
 }
