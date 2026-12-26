@@ -8,3 +8,4 @@ contracts/broadcast/
 
 apps/web/.react-router/
 apps/web/build/
+apps/web/test-results/

@@ -6,16 +6,18 @@
     "dev": "react-router dev",
     "build": "react-router build",
     "typecheck": "react-router typegen && tsc --noEmit",
+    "test:e2e": "node e2e/run.mjs",
     "test:unit": "node --experimental-strip-types --test \"test/*.test.mjs\""
   },
   "dependencies": {
     "@react-router/node": "^7.18.8",
+    "isbot": "^5",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "react-router": "^7.14.1",
-    "isbot": "^5"
+    "react-router": "^7.14.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@react-router/dev": "^7.14.1",
     "@types/node": "^26.0.0",
     "@types/react": "^19.2.0",
