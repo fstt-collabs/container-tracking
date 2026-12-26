@@ -45,7 +45,13 @@ async function submitForm(page, button, endpoint) {
     page.getByRole('button', { name: button, exact: true }).click(),
   ])
   expect(response.status(), endpoint).toBe(201)
-  return response.json()
+  const result = await response.json()
+  if (endpoint.endsWith('/reports')) {
+    const serverTime = Date.parse(response.headers().date)
+    const recorded = Date.parse(result.recordedAt)
+    expect(Math.abs(recorded - serverTime), 'recorded time is assigned at acceptance').toBeLessThan(10_000)
+  }
+  return result
 }
 
 async function fillGate(reports, action, time, evidence) {
@@ -129,6 +135,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
       organizationId: 'terminal-org', authorId: 'terminal-1', evidenceReference: 'TRM-023-IN',
     })
     expect(new Date(filed.occurredAt).toISOString()).toBe('2026-12-15T08:14:00.000Z')
+    expect(Date.parse(filed.recordedAt)).toBeGreaterThan(Date.parse(filed.occurredAt))
     await expect(reports.getByText('Gate-in reported', { exact: true })).toBeVisible()
     await expect(reports.getByText('Awaiting gate-in report', { exact: true })).toHaveCount(0)
     await expect(reports.getByText('Last reported at Rail Terminal · 2026-12-15 08:14:00 UTC')).toBeVisible()
