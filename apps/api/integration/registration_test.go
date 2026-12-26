@@ -20,7 +20,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestRegistrationProjection(t *testing.T) {
+func isolatedDatabase(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	dsn := os.Getenv("REGISTRATION_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("set REGISTRATION_TEST_DATABASE_URL to run the PostgreSQL integration test")
@@ -39,17 +40,17 @@ func TestRegistrationProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close(ctx)
+	t.Cleanup(func() { conn.Close(ctx) })
 
 	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+pgx.Identifier{schema}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
 
-	defer func() {
+	t.Cleanup(func() {
 		if _, err := conn.Exec(ctx, "DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE"); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 
 	config.ConnConfig.RuntimeParams["search_path"] = schema
 
@@ -57,8 +58,13 @@ func TestRegistrationProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(db.Close)
+	return db
+}
 
+func TestRegistrationProjection(t *testing.T) {
+	ctx := t.Context()
+	db := isolatedDatabase(t)
 	address := "0x" + strings.Repeat("ab", 20)
 	owner := strings.Repeat("01", 20)
 	custodian := strings.Repeat("02", 20)
