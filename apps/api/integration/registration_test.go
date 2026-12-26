@@ -231,6 +231,7 @@ func TestRegistrationProjection(t *testing.T) {
 		db.Ping,
 		address,
 		registration.NewIndex(db),
+		nil,
 	)
 
 	call := func(method, path, body string) *httptest.ResponseRecorder {
