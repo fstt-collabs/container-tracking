@@ -5,7 +5,8 @@ import {
   Scripts,
   ScrollRestoration,
 } from 'react-router'
-import { ServiceStatus } from './service-status'
+import { DemoSession } from '../src/DemoSession'
+import '../src/history.css'
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -28,11 +29,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <main>
-      <h1>Container Tracking</h1>
-      <ServiceStatus />
+    <DemoSession>
       <Outlet />
-    </main>
+    </DemoSession>
   )
 }
 

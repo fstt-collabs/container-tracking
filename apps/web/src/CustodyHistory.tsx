@@ -16,8 +16,8 @@ export function CustodyHistory({ state }: { state: CustodyHistoryState }) {
   const history = orderedCustodyHistory(container.history)
   return (
     <section aria-labelledby="custody-heading">
-      <h2 id="custody-heading">Custody history</h2>
-      <p>Equipment ID: <code>{container.equipmentId}</code></p>
+      <h2 id="custody-heading">Finalized custody</h2>
+      <p className="hint">Ordered by block and log. Facility reports do not transfer custody.</p>
       <dl>
         <dt>Owner</dt><dd><code>{container.owner}</code></dd>
         <dt>Current custodian</dt><dd><code>{container.custodian}</code></dd>
