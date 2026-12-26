@@ -14,6 +14,10 @@ export function demoStack(signal) {
     WEB_PORT: '0',
     RPC_PORT: '0',
     CONTAINER_REGISTRY_ADDRESS: '',
+    MOVEMENT_DEMO: 'true',
+  }
+  for (const role of ['OPS', 'DISPATCH', 'DEPOT', 'TERMINAL', 'SUPERVISOR']) {
+    env['DEMO_' + role + '_TOKEN'] = randomUUID()
   }
   const compose = (args, settings = {}) =>
     run('docker', [...options, ...args], { cwd: root, env, signal, ...settings })
