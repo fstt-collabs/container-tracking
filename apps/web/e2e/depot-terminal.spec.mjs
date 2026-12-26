@@ -260,3 +260,19 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expectCustody(page, container)
   })
 })
+
+test('operations can recover from an unmatched container number', async ({ page }) => {
+  const container = fixture()
+  await page.goto('/containers')
+  await useRole(page, 'OPS')
+  const number = page.getByRole('searchbox', { name: 'Container number' })
+  const search = page.getByRole('button', { name: 'Search', exact: true })
+  await number.fill('ZZZU9999999')
+  await search.click()
+  await expect(page.getByRole('alert')).toHaveText('No registered container matches that number.')
+  await expect(page).toHaveURL(url => url.pathname === '/containers')
+
+  await number.fill(container.number)
+  await search.click()
+  await expect(page).toHaveURL(url => url.pathname === '/containers/' + container.equipmentId)
+})
