@@ -118,3 +118,7 @@ npm --prefix apps/web run dev
 When the API runs outside Compose, set `VITE_API_PROXY_TARGET` to its reachable URL (for example `http://localhost:8080`). For the full stack, use `docker compose up -d --wait`; Vite serves the framework routes at `http://localhost:5173`. Run `npm --prefix apps/web run build` to create the production SPA in `apps/web/build/client`. A production static host must serve `index.html` as the fallback for document routes, including `/containers` and `/containers/:equipmentId`, so direct visits and refreshes load the SPA. Configure `/api` to reach the Go API separately because Vite's development proxy is not included in the static build.
 
 See the [custody handover walkthrough](docs/custody-handover-demo.md) to follow a container from registration through finalized acceptance.
+
+## Local road movement demo
+
+Use the [movement API walkthrough](docs/movement-api.md#run-the-local-demo) to enable the five local identities, plan a road leg for a registered container and verify a late gate-in and its correction. Demo routes are disabled by default.

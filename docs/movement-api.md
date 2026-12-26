@@ -38,3 +38,52 @@ A new movement has status planned, no reports and null checkpoint IDs. A departu
 ```
 
 Errors carry code and message. Handle 400 invalid input, 401 missing or invalid token, 403 wrong role or endpoint, 404 missing record, 409 ambiguous number, duplicate gate or stale revision, and 503 unavailable dependencies. For a stale revision reload before correcting the effective report. Keep custody events in block and log order on a separate timeline.
+
+## Run the local demo
+
+Follow the [registration setup](../README.md#register-a-container) for MSCU1234567. In the ignored host .env file keep the registry address, set MOVEMENT_DEMO=true and fill all five DEMO_*_TOKEN values from .env.example with distinct random strings. Generate each with `[guid]::NewGuid().ToString('N')` in PowerShell. Use plain unquoted values for this example. Duplicate or missing tokens prevent startup. These credentials are for local development only. Keep them out of source control, screenshots and web bundles.
+
+Run `docker compose up -d --wait api`. An API restart can reset simulated finality. Repeat the README finality rounds through the registration receipt block if needed. Restarting Anvil clears its chain. PostgreSQL persists, so replaying an identical registration with the same registry, equipment ID and transaction hash can expose previous demo trips. Use a fresh container number for an isolated run.
+
+Run these blocks in one PowerShell window from the repository root. Dispatch plans the move, the two reporters submit their own observed times and operations reads the trip. The API assigns the source and entry time.
+
+```powershell
+$base = 'http://127.0.0.1:5173/api'
+$tokens = @{}
+foreach ($line in Get-Content .env) {
+    if ($line -match '^DEMO_([A-Z]+)_TOKEN=(.+)$') { $tokens[$Matches[1]] = $Matches[2] }
+}
+function Invoke-MovementDemo($role, $path, $payload) {
+    $params = @{ Uri="$base/$path"; Headers=@{Authorization="Bearer "+$tokens[$role]} }
+    if ($null -ne $payload) {
+        $params.Method = 'Post'
+        $params.ContentType = 'application/json'
+        $params.Body = ConvertTo-Json $payload
+    }
+    Invoke-RestMethod @params
+}
+$id = (Invoke-MovementDemo OPS 'containers/search?number=mscu1234567').equipmentId
+$before = Invoke-RestMethod "$base/containers/$id" | ConvertTo-Json -Depth 12
+$trip = Invoke-MovementDemo DISPATCH movements @{
+    equipmentId=$id; originId='north-depot'; destinationId='rail-terminal'; dispatchReference='DSP-021'
+}
+$reports = "movements/$($trip.id)/reports"
+Invoke-MovementDemo DEPOT $reports @{kind='gate_out'; occurredAt='2026-12-15T08:18:00+01:00'}
+Invoke-MovementDemo OPS "containers/$id/movements" | ConvertTo-Json -Depth 8
+```
+
+Check the new trip for awaiting_gate_in and a North Depot departure. A missing arrival leaves the physical location unknown. Now file the late admission and correct it from a second operator at the same terminal.
+
+```powershell
+$arrival = Invoke-MovementDemo TERMINAL $reports @{
+    kind='gate_in'; occurredAt='2026-12-15T09:14:00+01:00'; evidenceReference='TRM-021-IN'
+}
+$path = "reports/$($arrival.id)/corrections"
+$fix = @{occurredAt='2026-12-15T09:12:00+01:00'; evidenceReference='TRM-021-IN'; reason='Checked receipt'}
+Invoke-MovementDemo SUPERVISOR $path $fix
+Invoke-MovementDemo OPS "containers/$id/movements" | ConvertTo-Json -Depth 8
+$after = Invoke-RestMethod "$base/containers/$id" | ConvertTo-Json -Depth 12
+if ($before -cne $after) { throw 'Custody changed during demo' }
+```
+
+Expect gate_in_reported, three entries and an effective terminal time of 09:12 at UTC+01:00. The original 09:14 entry retains its own author and server time. Try `Invoke-MovementDemo DEPOT $path $fix` for 403 and `Invoke-MovementDemo TERMINAL $path $fix` for 409. Neither should add an entry. To run the PostgreSQL regression tests use the [integration test command](../README.md#check-and-stop) with `-count=1 -v` and check that the pending handover subtest runs.
