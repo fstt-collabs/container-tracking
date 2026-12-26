@@ -49,4 +49,16 @@ async function verify(signal) {
 }
 
 const controller = new AbortController()
-await verify(controller.signal)
+const abort = () => controller.abort()
+process.once('SIGINT', abort)
+process.once('SIGTERM', abort)
+
+try {
+  await verify(controller.signal)
+} catch (error) {
+  console.error(controller.signal.aborted ? 'Demo verification interrupted' : error.message)
+  process.exitCode = controller.signal.aborted ? 130 : 1
+} finally {
+  process.off('SIGINT', abort)
+  process.off('SIGTERM', abort)
+}
