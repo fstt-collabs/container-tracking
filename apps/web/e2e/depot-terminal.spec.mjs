@@ -22,7 +22,7 @@ async function useRole(page, role) {
 async function expectCustody(page, container) {
   const custody = page.getByRole('region', { name: 'Finalized custody' })
   const current = custody.getByText('Current custodian', { exact: true })
-  await expect(current.locator('following-sibling::dd[1]')).toHaveText(container.custodian)
+  await expect(current.locator('xpath=following-sibling::dd[1]')).toHaveText(container.custodian)
   await expect(custody.getByText(container.owner, { exact: true })).toBeVisible()
   await expect(custody.getByText('Pending recipient', { exact: true })).toHaveCount(0)
 
@@ -213,5 +213,17 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
       latestReportId: revision.id, effectiveGateOutId: departure.id, effectiveGateInId: revision.id,
     })
     expect(saved.reports).toEqual([departure, original, revision])
+  })
+
+  await test.step('Reload preserves the selected trip and asks for demo access again', async () => {
+    await page.reload()
+    await expect(page).toHaveURL(url => url.pathname === detailPath && url.searchParams.get('trip') === trip.id)
+    await expect(reports.getByRole('button', { name: 'Access reports' })).toBeVisible()
+    await expectCustody(page, container)
+    await useRole(page, 'OPS')
+    await expect(reports.getByLabel('Road trip')).toHaveValue(trip.id)
+    await expect(reports.getByText('Last reported at Rail Terminal · 2026-12-15 08:12:00 UTC · Corrected')).toBeVisible()
+    await expect(terminal.getByText('Corrected', { exact: true })).toBeVisible()
+    await expectReportTimes(terminal, revision, '2026-12-15 08:12:00 UTC')
   })
 })
