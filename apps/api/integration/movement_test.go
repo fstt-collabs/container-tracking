@@ -109,10 +109,17 @@ func checkMovements(t *testing.T, router http.Handler, db *pgxpool.Pool, address
 	c.post("OPS", "/movements", plan, 403)
 	c.post("DISPATCH", "/movements", strings.Replace(plan, "rail-terminal", "north-depot", 1), 400)
 	c.post("DISPATCH", "/movements", planBody("0x"+strings.Repeat("ff", 32)), 404)
-	id := c.post("DISPATCH", "/movements", plan, 201)
+	created := c.request("DISPATCH", "/movements", plan)
+	var submitted movement.Movement
+	if created.Code != 201 || json.Unmarshal(created.Body.Bytes(), &submitted) != nil || submitted.PlannedBy != "dispatcher" || submitted.PlanningOrg != "pilot-dispatch" || submitted.PlannedAt.IsZero() {
+		t.Fatalf("missing planning provenance: %s", created.Body)
+	}
+	id := submitted.ID
 	path := "/movements/" + id + "/reports"
 	if plans := read(); len(plans) != 1 || plans[0].Status != "planned" || plans[0].Latest != nil || plans[0].Reports == nil {
 		t.Fatal(plans)
+	} else if plans[0].PlannedBy != submitted.PlannedBy || plans[0].PlanningOrg != submitted.PlanningOrg || !plans[0].PlannedAt.Equal(submitted.PlannedAt) {
+		t.Fatal("planning provenance changed on refresh")
 	}
 	const out = `{"kind":"gate_out","occurredAt":"2020-12-15T08:18:00+01:00"}`
 	const in = `{"kind":"gate_in","occurredAt":"2020-12-15T09:14:00+01:00","evidenceReference":"receipt"}`

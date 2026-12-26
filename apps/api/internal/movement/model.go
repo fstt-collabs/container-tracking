@@ -33,17 +33,20 @@ type Plan struct {
 }
 
 type Movement struct {
-	ID                string   `json:"id"`
-	EquipmentID       string   `json:"equipmentId"`
-	Mode              string   `json:"mode"`
-	Origin            Facility `json:"origin"`
-	Destination       Facility `json:"destination"`
-	DispatchReference *string  `json:"dispatchReference"`
-	Status            string   `json:"status"`
-	Latest            *string  `json:"latestReportId"`
-	GateOut           *string  `json:"effectiveGateOutId"`
-	GateIn            *string  `json:"effectiveGateInId"`
-	Reports           []Report `json:"reports"`
+	PlannedBy         string    `json:"plannedBy"`
+	PlanningOrg       string    `json:"planningOrganizationId"`
+	PlannedAt         time.Time `json:"plannedAt"`
+	ID                string    `json:"id"`
+	EquipmentID       string    `json:"equipmentId"`
+	Mode              string    `json:"mode"`
+	Origin            Facility  `json:"origin"`
+	Destination       Facility  `json:"destination"`
+	DispatchReference *string   `json:"dispatchReference"`
+	Status            string    `json:"status"`
+	Latest            *string   `json:"latestReportId"`
+	GateOut           *string   `json:"effectiveGateOutId"`
+	GateIn            *string   `json:"effectiveGateInId"`
+	Reports           []Report  `json:"reports"`
 }
 
 type Report struct {
