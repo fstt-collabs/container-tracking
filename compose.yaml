@@ -38,6 +38,9 @@ services:
       retries: 15
 
   api:
+    depends_on:
+      db:
+        condition: service_healthy
     build:
       context: .
       dockerfile: docker/Dockerfile

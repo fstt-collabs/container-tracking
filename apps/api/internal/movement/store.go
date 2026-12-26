@@ -3,8 +3,9 @@ package movement
 import (
 	"context"
 	_ "embed"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 //go:embed schema.sql
