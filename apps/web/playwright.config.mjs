@@ -10,6 +10,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.TRACEABILITY_E2E_URL,
     browserName: 'chromium',
+    channel: process.env.TRACEABILITY_E2E_CHANNEL || undefined,
     locale: 'en-US',
     timezoneId: 'UTC',
   },
