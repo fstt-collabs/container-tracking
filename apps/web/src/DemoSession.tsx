@@ -27,6 +27,7 @@ export function DemoSession({ children }: { children: ReactNode }) {
   function change(next: Session | null) {
     if (session && document.querySelector('[data-dirty="true"]')
         && !window.confirm('Discard the unsaved form and change demo access?')) return
+    serial.current++
     setSession(next)
     setMessage('')
     dialog.current?.close()
@@ -37,9 +38,9 @@ export function DemoSession({ children }: { children: ReactNode }) {
       <h1><Link to="/containers"><svg viewBox="0 0 32 32" width="32" aria-hidden="true"><path fill="#f46b37" d="M16 1 30 8v16L16 31 2 24V8Z"/><path d="m3 8 13 7 13-7M16 15v15M9 12v15M23 12v15" fill="none" stroke="white" strokeWidth="2"/></svg>Container Tracking</Link></h1>
       <ServiceStatus/>
       <div className="access">
-      <button className="secondary" onClick={open}>{session ? labels[session.role] + ' · Switch' : 'Demo access'}</button>
-      {session && <button className="quiet" onClick={() => change(null)}>Sign out</button>}
-    </div>
+        <button className="secondary" onClick={open}>{session ? labels[session.role] + ' · Switch' : 'Demo access'}</button>
+        {session && <button className="quiet" onClick={() => change(null)}>Sign out</button>}
+      </div>
     </div></header>
     <dialog ref={dialog} aria-labelledby="access-title" onClose={event => event.currentTarget.querySelector('form')?.reset()}>
       <form onSubmit={event => {
@@ -47,7 +48,7 @@ export function DemoSession({ children }: { children: ReactNode }) {
         const field = event.currentTarget.elements.namedItem('token') as HTMLInputElement
         const token = field.value.trim()
         if (!token) return
-        const id = ++serial.current
+        const id = serial.current + 1
         change({ role, token, serial: id, expire() {
           if (serial.current === id) {
             setSession(null)

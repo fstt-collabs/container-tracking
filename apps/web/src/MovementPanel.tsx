@@ -74,7 +74,7 @@ function Trips({ equipmentId, session, selected, select }: {
         }}>
           {!trip && <option value="">Select another trip</option>}
           {trips.map(({ plan }) => <option key={plan.id} value={plan.id}>
-            #{plan.id} · {plan.dispatchReference ?? 'No reference'} · {plan.origin.name} → {plan.destination.name} · {plan.plannedAt.slice(0, 10)}
+            #{plan.id} · {plan.dispatchReference ?? plan.plannedAt.slice(0, 10)}
           </option>)}
         </select>
       </label>}
@@ -85,7 +85,7 @@ function Trips({ equipmentId, session, selected, select }: {
     {selected && !trip && <p role="alert">The selected trip is no longer available. Check the registration before continuing.</p>}
     {!trips.length && <p>No road trips planned for this container.</p>}
     {session.role === 'DISPATCH' && (!selected || trip) && <PlanForm {...controls} equipmentId={equipmentId}/>}
-    {gate && trip && <GateForm key={trip.plan.id} {...controls} trip={trip} kind={gate}/>}
-    {trip && <MovementHistory key={trip.plan.id} trip={trip}/>}
+    {gate && trip && <GateForm key={'gate-' + trip.plan.id} {...controls} trip={trip} kind={gate}/>}
+    {trip && <MovementHistory key={'history-' + trip.plan.id} trip={trip}/>}
   </>
 }
