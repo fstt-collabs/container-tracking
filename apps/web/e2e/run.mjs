@@ -1,0 +1,39 @@
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { checkHealth, finalizeThrough } from './local-api.mjs'
+import { run } from './process.mjs'
+import { deployRegistry, registerContainer } from './registry.mjs'
+import { demoStack } from './stack.mjs'
+
+const web = fileURLToPath(new URL('../', import.meta.url))
+const require = createRequire(import.meta.url)
+
+async function verify(signal) {
+  const stack = demoStack(signal)
+  console.log('Starting isolated demo project ' + stack.project)
+  try {
+    await stack.startInfrastructure()
+    const registry = await deployRegistry(stack.compose)
+    const container = await registerContainer(registry)
+    await stack.startApplication(registry.address)
+    const baseURL = await stack.webURL()
+    await checkHealth(baseURL, signal)
+    await finalizeThrough(baseURL, container.history.at(-1).blockNumber, signal)
+    console.log('Finalized registration and handover for ' + container.number)
+
+    await run(process.execPath, [require.resolve('@playwright/test/cli'), 'test', ...process.argv.slice(2)], {
+      cwd: web,
+      env: {
+        ...stack.env,
+        TRACEABILITY_E2E_URL: baseURL,
+        TRACEABILITY_E2E_CONTAINER: JSON.stringify(container),
+      },
+      signal,
+    })
+  } finally {
+    await stack.cleanup()
+  }
+}
+
+const controller = new AbortController()
+await verify(controller.signal)
