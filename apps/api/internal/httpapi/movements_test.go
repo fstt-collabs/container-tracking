@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"container-tracking/api/internal/movement"
 )
@@ -70,6 +71,17 @@ func TestReportPayload(t *testing.T) {
 		req := httptest.NewRequest("POST", "/", strings.NewReader(body))
 		if decodePilot(req, &movement.Gate{}) == nil {
 			t.Errorf("accepted %s", body)
+		}
+	}
+}
+
+func TestGateTimesPreserveInstants(t *testing.T) {
+	want := time.Date(2020, 12, 15, 8, 14, 0, 123000000, time.UTC)
+	for _, value := range []string{"2020-12-15T08:14:00.123Z", "2020-12-15T09:14:00.123+01:00", "2020-12-15T02:44:00.123-05:30"} {
+		req := httptest.NewRequest("POST", "/", strings.NewReader(fmt.Sprintf(`{"occurredAt":%q}`, value)))
+		var gate movement.Gate
+		if err := decodePilot(req, &gate); err != nil || !gate.OccurredAt.Equal(want) {
+			t.Errorf("%s: %v %v", value, gate, err)
 		}
 	}
 }
