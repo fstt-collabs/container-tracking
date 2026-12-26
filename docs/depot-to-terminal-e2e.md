@@ -17,3 +17,16 @@ A failing run prints the relevant service logs and the failed Playwright step. I
 ```sh
 docker compose --env-file .env.example --project-name PROJECT down --volumes --remove-orphans --rmi local
 ```
+
+## Expected results
+
+| Step | What to see |
+| --- | --- |
+| Operations searches for ` mscu1234567 ` | The result and registration row lead to the same container detail. The finalized registration, custody proposal and acceptance show their block, log and transaction references. |
+| Dispatch plans `DSP-023` | The North Depot → Rail Terminal route is visible. Both gate reports are pending. |
+| North Depot files gate-out at 08:18 UTC+01:00 | Operations sees North Depot at 07:18 UTC and **Awaiting gate-in report**. The current location is unknown. |
+| Rail Terminal files the late gate-in at 09:14 UTC+01:00 | Rail Terminal becomes the last reported checkpoint at 08:14 UTC. The report has its separate server entry time and shows `terminal-org · terminal-1`. |
+| The terminal supervisor corrects the occurrence to 09:12 UTC+01:00 | The effective checkpoint shows 08:12 UTC and **Corrected**. The revision keeps the evidence reference, adds the reason and shows `terminal-org · terminal-2`. Operations and North Depot receive HTTP 403 on the correction endpoint. A later attempt against the superseded report receives HTTP 409. |
+| Operations reloads the same trip URL | Enter demo access again. The original 08:14 and corrected 08:12 gate-in are both available with their source, server entry time and evidence. The owner, current custodian and ordered chain events match the initial view. |
+
+The scenario uses 15 December 2026 for the reported passage times. Recorded times come from the live server clock, so they vary by run. For a manual walkthrough with your own local data, use [Search and report a container trip](container-history-demo.md).
