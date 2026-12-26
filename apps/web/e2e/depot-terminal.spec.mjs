@@ -118,4 +118,20 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(reports.getByText('No report yet', { exact: true })).toBeVisible()
     await expectCustody(page, container)
   })
+
+  const original = await test.step('Rail Terminal records a late gate-in for the same trip', async () => {
+    await useRole(page, 'TERMINAL')
+    await expect(reports.getByLabel('Road trip')).toHaveValue(trip.id)
+    await fillGate(reports, 'Report gate-in', '2026-12-15T09:14:00', 'TRM-023-IN')
+    const filed = await submitForm(page, 'Save gate-in', tripReportsPath)
+    expect(filed).toMatchObject({
+      kind: 'gate_in', movementId: trip.id, facilityId: 'rail-terminal',
+      organizationId: 'terminal-org', authorId: 'terminal-1', evidenceReference: 'TRM-023-IN',
+    })
+    expect(new Date(filed.occurredAt).toISOString()).toBe('2026-12-15T08:14:00.000Z')
+    await expect(reports.getByText('Gate-in reported', { exact: true })).toBeVisible()
+    await expect(reports.getByText('Awaiting gate-in report', { exact: true })).toHaveCount(0)
+    await expect(reports.getByText('Last reported at Rail Terminal · 2026-12-15 08:14:00 UTC')).toBeVisible()
+    return filed
+  })
 })
