@@ -79,4 +79,12 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(reports.getByText('Trip #' + created.id + ' · DSP-023')).toBeVisible()
     return created
   })
+
+  await test.step('Operations can see the route while both reports are pending', async () => {
+    await useRole(page, 'OPS')
+    await expect(reports.getByLabel('Road trip')).toHaveValue(trip.id)
+    await expect(reports.getByText('Both gate reports pending', { exact: true })).toBeVisible()
+    await expect(reports.getByText('No report yet', { exact: true })).toHaveCount(2)
+    await expect(reports.getByText('Last reported at', { exact: false })).toHaveCount(0)
+  })
 })
