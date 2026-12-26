@@ -54,6 +54,14 @@ func TestNumberSearch(t *testing.T) {
 }
 
 func TestReportPayload(t *testing.T) {
+	for _, extra := range []int{0, 1} {
+		body := "{}" + strings.Repeat(" ", pilotBodyLimit-2+extra)
+		req := httptest.NewRequest("POST", "/", strings.NewReader(body))
+		err := decodePilot(req, &movement.Gate{})
+		if extra == 0 && err != nil || extra == 1 && err != errBodyLimit {
+			t.Fatalf("%d bytes: %v", len(body), err)
+		}
+	}
 	for _, body := range []string{
 		`{"occurredAt":"2026-12-15T09:12:00"}`,
 		`{"role":"dispatch"}`, `{"organizationId":"terminal-org"}`, `{"authorId":"other"}`,

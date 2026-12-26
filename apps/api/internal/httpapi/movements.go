@@ -70,6 +70,8 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 				json.NewEncoder(w).Encode(data)
 			case movement.ErrInvalid:
 				pilotError(w, 400, "invalid", err.Error())
+			case errBodyLimit:
+				pilotError(w, http.StatusRequestEntityTooLarge, "payload_too_large", err.Error())
 			case movement.ErrForbidden:
 				pilotError(w, 403, "forbidden", err.Error())
 			case movement.ErrMissing:
@@ -123,8 +125,20 @@ func searchNumber(r *http.Request, req pilotRequest) (any, error) {
 	return match, nil
 }
 
+const pilotBodyLimit = 16 << 10
+
+var errBodyLimit = errors.New("movement request exceeds 16 KiB")
+
 func decodePilot(r *http.Request, dst any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 16384))
+	raw, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, pilotBodyLimit))
+	var limit *http.MaxBytesError
+	if errors.As(err, &limit) {
+		return errBodyLimit
+	}
+	if err != nil {
+		return movement.ErrInvalid
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if dec.Decode(dst) != nil || dec.Decode(new(any)) != io.EOF {
 		return movement.ErrInvalid
