@@ -9,9 +9,22 @@ const exampleEnv = fileURLToPath(new URL('../../../.env.example', import.meta.ur
 export function demoStack(signal) {
   const project = 'traceability-e2e-' + randomUUID().slice(0, 12)
   const options = ['compose', '--project-name', project, '--file', composeFile, '--env-file', exampleEnv]
-  const env = { ...process.env, CONTAINER_REGISTRY_ADDRESS: '' }
+  const env = {
+    ...process.env,
+    WEB_PORT: '0',
+    RPC_PORT: '0',
+    CONTAINER_REGISTRY_ADDRESS: '',
+  }
   const compose = (args, settings = {}) =>
     run('docker', [...options, ...args], { cwd: root, env, signal, ...settings })
 
-  return { project, env, compose }
+  async function webURL() {
+    const binding = await compose(['port', 'web', '5173'], { capture: true })
+    if (!/^127\.0\.0\.1:[1-9]\d{0,4}$/.test(binding)) {
+      throw new Error('Expected one published loopback port for the demo web server')
+    }
+    return 'http://' + binding
+  }
+
+  return { project, env, compose, webURL }
 }
