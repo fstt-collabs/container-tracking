@@ -49,6 +49,9 @@ func TestNumberSearch(t *testing.T) {
 		}
 	}
 	req.active[id("mscu1234567")] = "d"
+	if _, err := search("BAD&number=MSCU1234567"); err != movement.ErrInvalid {
+		t.Fatalf("repeated number: %v", err)
+	}
 	if _, err := search("MSCU1234567"); err != errAmbiguous {
 		t.Fatal(err)
 	}

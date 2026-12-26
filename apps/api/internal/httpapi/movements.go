@@ -98,7 +98,11 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 var errAmbiguous = errors.New("multiple registrations match this number")
 
 func searchNumber(r *http.Request, req pilotRequest) (any, error) {
-	number := strings.TrimSpace(r.URL.Query().Get("number"))
+	numbers := r.URL.Query()["number"]
+	if len(numbers) != 1 {
+		return nil, movement.ErrInvalid
+	}
+	number := strings.TrimSpace(numbers[0])
 	if number == "" {
 		return nil, movement.ErrInvalid
 	}
