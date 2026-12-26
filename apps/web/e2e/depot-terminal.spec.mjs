@@ -113,7 +113,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
 
   await test.step('Operations can see the route while both reports are pending', async () => {
     await useRole(page, 'OPS')
-    await expect(reports.getByLabel('Road trip')).toHaveValue(trip.id)
+    await expect(reports.getByRole('combobox', { name: /^Road trip/ })).toHaveValue(trip.id)
     await expect(reports.getByText('Both gate reports pending', { exact: true })).toBeVisible()
     await expect(reports.getByText('No report yet', { exact: true })).toHaveCount(2)
     await expect(reports.getByText('Last reported at', { exact: false })).toHaveCount(0)
@@ -122,7 +122,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
   const tripReportsPath = '/api/movements/' + trip.id + '/reports'
   const departure = await test.step('North Depot files gate-out for the selected trip', async () => {
     await useRole(page, 'DEPOT')
-    await expect(reports.getByLabel('Road trip')).toHaveValue(trip.id)
+    await expect(reports.getByRole('combobox', { name: /^Road trip/ })).toHaveValue(trip.id)
     await fillGate(reports, 'Report gate-out', '2026-12-15T08:18:00', 'DEP-023-OUT')
     const filed = await submitForm(page, 'Save gate-out', tripReportsPath)
     expect(filed).toMatchObject({
@@ -145,7 +145,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
 
   const original = await test.step('Rail Terminal records a late gate-in for the same trip', async () => {
     await useRole(page, 'TERMINAL')
-    await expect(reports.getByLabel('Road trip')).toHaveValue(trip.id)
+    await expect(reports.getByRole('combobox', { name: /^Road trip/ })).toHaveValue(trip.id)
     await fillGate(reports, 'Report gate-in', '2026-12-15T09:14:00', 'TRM-023-IN')
     const filed = await submitForm(page, 'Save gate-in', tripReportsPath)
     expect(filed).toMatchObject({
@@ -225,7 +225,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(reports.getByRole('button', { name: 'Access reports' })).toBeVisible()
     await expectCustody(page, container)
     await useRole(page, 'OPS')
-    await expect(reports.getByLabel('Road trip')).toHaveValue(trip.id)
+    await expect(reports.getByRole('combobox', { name: /^Road trip/ })).toHaveValue(trip.id)
     await expect(reports.getByText('Last reported at Rail Terminal · 2026-12-15 08:12:00 UTC · Corrected')).toBeVisible()
     await expect(terminal.getByText('Corrected', { exact: true })).toBeVisible()
     await expectReportTimes(terminal, revision, '2026-12-15 08:12:00 UTC')
