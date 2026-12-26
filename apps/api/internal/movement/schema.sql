@@ -1,0 +1,42 @@
+-- Registration rows are replaced on every projection refresh. Keep the
+-- registration identity here independently of those transient rows.
+CREATE TABLE IF NOT EXISTS movements (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    registry text NOT NULL,
+    equipment_id text NOT NULL,
+    registration_tx text NOT NULL,
+    mode text NOT NULL DEFAULT 'road' CHECK (mode = 'road'),
+    origin_id text NOT NULL,
+    destination_id text NOT NULL CHECK (destination_id <> origin_id),
+    dispatch_reference text,
+    planned_by text NOT NULL,
+    planning_org text NOT NULL,
+    planned_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS movements_registration
+    ON movements (registry, equipment_id, registration_tx, id);
+
+CREATE TABLE IF NOT EXISTS gate_reports (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    movement_id bigint NOT NULL REFERENCES movements,
+    kind text NOT NULL CHECK (kind IN ('gate_out', 'gate_in')),
+    occurred_at timestamptz NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    facility_id text NOT NULL,
+    organization_id text NOT NULL,
+    author_id text NOT NULL,
+    evidence_reference text,
+    corrects_report_id bigint,
+    reason text,
+    CHECK ((corrects_report_id IS NULL AND reason IS NULL) OR
+           (corrects_report_id < id AND corrects_report_id IS NOT NULL AND
+            reason IS NOT NULL AND btrim(reason) <> '')),
+    UNIQUE (id, movement_id, kind, facility_id, organization_id),
+    FOREIGN KEY (corrects_report_id, movement_id, kind, facility_id, organization_id)
+        REFERENCES gate_reports (id, movement_id, kind, facility_id, organization_id)
+);
+CREATE INDEX IF NOT EXISTS reports_by_movement ON gate_reports (movement_id, id);
+CREATE UNIQUE INDEX IF NOT EXISTS one_gate_original
+    ON gate_reports (movement_id, kind) WHERE corrects_report_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS one_gate_successor
+    ON gate_reports (corrects_report_id) WHERE corrects_report_id IS NOT NULL;

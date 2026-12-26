@@ -13,13 +13,15 @@ import (
 	"time"
 
 	"container-tracking/api/internal/httpapi"
+	"container-tracking/api/internal/movement"
 	"container-tracking/api/internal/registration"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestRegistrationProjection(t *testing.T) {
+func isolatedDatabase(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	dsn := os.Getenv("REGISTRATION_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("set REGISTRATION_TEST_DATABASE_URL to run the PostgreSQL integration test")
@@ -38,17 +40,17 @@ func TestRegistrationProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close(ctx)
+	t.Cleanup(func() { conn.Close(ctx) })
 
 	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+pgx.Identifier{schema}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
 
-	defer func() {
+	t.Cleanup(func() {
 		if _, err := conn.Exec(ctx, "DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE"); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 
 	config.ConnConfig.RuntimeParams["search_path"] = schema
 
@@ -56,12 +58,17 @@ func TestRegistrationProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(db.Close)
+	return db
+}
 
+func TestRegistrationProjection(t *testing.T) {
+	ctx := t.Context()
+	db := isolatedDatabase(t)
 	address := "0x" + strings.Repeat("ab", 20)
 	owner := strings.Repeat("01", 20)
 	custodian := strings.Repeat("02", 20)
-	equipment := "0x" + strings.Repeat("03", 32)
+	equipment := "0x4d53435531323334353637" + strings.Repeat("00", 21)
 	registrationTx := "0x" + strings.Repeat("04", 32)
 	proposalTx := "0x" + strings.Repeat("05", 32)
 	replacementTx := "0x" + strings.Repeat("06", 32)
@@ -214,6 +221,7 @@ func TestRegistrationProjection(t *testing.T) {
 			result = logs
 
 		default:
+			t.Errorf("unexpected RPC method %s", request.Method)
 			http.Error(w, "unexpected RPC method", http.StatusBadRequest)
 			return
 		}
@@ -224,6 +232,14 @@ func TestRegistrationProjection(t *testing.T) {
 	}))
 	defer rpc.Close()
 
+	store, err := movement.Open(ctx, db, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := httpapi.DemoIdentities(func(key string) string { return key })
+	if err != nil {
+		t.Fatal(err)
+	}
 	router := httpapi.NewRouter(
 		rpc.Client(),
 		rpc.URL,
@@ -231,6 +247,7 @@ func TestRegistrationProjection(t *testing.T) {
 		db.Ping,
 		address,
 		registration.NewIndex(db),
+		&httpapi.Pilot{Store: store, Identities: ids},
 	)
 
 	call := func(method, path, body string) *httptest.ResponseRecorder {
@@ -318,6 +335,8 @@ func TestRegistrationProjection(t *testing.T) {
 	check(0, 0)
 
 	// Finalize the first block.
+	pilot := pilotClient{t, router}
+	pilot.post("DISPATCH", "/movements", planBody(equipment), 404)
 	call(
 		http.MethodPost,
 		"/api/finality/round",
@@ -377,6 +396,9 @@ func TestRegistrationProjection(t *testing.T) {
 	}
 
 	// The acceptance is in block 3, but remains outside the finalized projection until the next round.
+	t.Run("road movement during pending handover", func(t *testing.T) {
+		checkMovements(t, router, db, address, equipment, registrationTx)
+	})
 	if unfinalized := detail(); unfinalized.Owner != registered.Owner || unfinalized.Custodian != registered.Custodian || unfinalized.PendingRecipient == nil || len(unfinalized.History) != 3 || unfinalized.History[2].Type != "CustodyTransferProposed" {
 		t.Fatalf("unfinalized acceptance leaked into detail: %+v", unfinalized)
 	}
@@ -410,6 +432,7 @@ func TestRegistrationProjection(t *testing.T) {
 
 	// RPC errors must fail closed without replacing the last good projection.
 	rpcFailure.Store(true)
+	pilot.post("DISPATCH", "/movements", planBody(equipment), 503)
 	failed := httptest.NewRecorder()
 	router.ServeHTTP(failed, httptest.NewRequest(http.MethodGet, "/api/containers/"+equipment, nil))
 	if failed.Code != http.StatusServiceUnavailable {
@@ -425,4 +448,6 @@ func TestRegistrationProjection(t *testing.T) {
 
 	// The projection must remove stale registrations and events.
 	check(0, 0)
+	pilot.post("DISPATCH", "/movements", planBody(equipment), 404)
+	pilot.get("/containers/"+equipment+"/movements", 404)
 }

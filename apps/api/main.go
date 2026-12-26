@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"container-tracking/api/internal/httpapi"
+	"container-tracking/api/internal/movement"
 	"container-tracking/api/internal/registration"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -38,9 +39,23 @@ func main() {
 		ports[i] = strings.TrimSpace(port)
 	}
 	registry := strings.ToLower(strings.TrimSpace(os.Getenv("CONTAINER_REGISTRY_ADDRESS")))
+	var pilot *httpapi.Pilot
+	if os.Getenv("MOVEMENT_DEMO") == "true" {
+		identities, err := httpapi.DemoIdentities(os.Getenv)
+		if err != nil {
+			log.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		store, err := movement.Open(ctx, db, registry)
+		cancel()
+		if err != nil {
+			log.Fatalf("initialize movements: %v", err)
+		}
+		pilot = &httpapi.Pilot{Store: store, Identities: identities}
+	}
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           httpapi.NewRouter(client, rpcURL, ports, db.Ping, registry, registration.NewIndex(db)),
+		Handler:           httpapi.NewRouter(client, rpcURL, ports, db.Ping, registry, registration.NewIndex(db), pilot),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("API listening on %s", server.Addr)

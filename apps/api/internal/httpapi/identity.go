@@ -1,0 +1,34 @@
+package httpapi
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"container-tracking/api/internal/movement"
+)
+
+type Identities map[string]movement.Actor
+
+// DemoIdentities is only for the local pilot. The request supplies a
+// credential, never an organization, facility or actor name.
+func DemoIdentities(getenv func(string) string) (Identities, error) {
+	ids := Identities{}
+	for key, actor := range movement.PilotActors() {
+		token := getenv("DEMO_" + key + "_TOKEN")
+		if token == "" || strings.ContainsAny(token, " \t\n\r") || ids[token].ID != "" {
+			return nil, errors.New("each demo identity requires a distinct nonempty token without whitespace")
+		}
+		ids[token] = actor
+	}
+	return ids, nil
+}
+
+func (ids Identities) authenticate(r *http.Request) (movement.Actor, bool) {
+	scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") || len(r.Header.Values("Authorization")) != 1 {
+		return movement.Actor{}, false
+	}
+	actor, found := ids[token]
+	return actor, found
+}
