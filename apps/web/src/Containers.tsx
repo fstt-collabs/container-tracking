@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { containerNumber } from './movement-data'
 
 type Container = {
   equipmentId: string
@@ -45,26 +46,28 @@ export function Containers() {
   }, [refresh])
 
   return (
-    <section>
-      <h2>Finalized registrations</h2>
-      <button onClick={() => {
-        setMessage('Loading finalized registrations…')
-        setRefresh((current) => current + 1)
-      }}>Refresh registrations</button>
+    <section className="panel registrations">
+      <div className="tools">
+        <h2>Finalized registrations</h2>
+        <button className="secondary" onClick={() => {
+          setMessage('Loading finalized registrations…')
+          setRefresh((current) => current + 1)
+        }}>Refresh registrations</button>
+      </div>
       <p role="status">{message}</p>
       {index && (index.containers.length === 0 ? <p>No finalized registrations yet.</p> : (
         <table>
-          <thead>
-            <tr><th>Equipment ID</th><th>Owner</th><th>Custodian</th><th>Block</th><th>Transaction</th></tr>
-          </thead>
+          <thead><tr><th>Container</th><th>Owner</th><th>Custodian</th><th>Block</th><th>Transaction</th></tr></thead>
           <tbody>
             {index.containers.map((container) => (
               <tr key={container.equipmentId}>
-                <td><Link to={`/containers/${encodeURIComponent(container.equipmentId)}`}><code>{container.equipmentId}</code></Link></td>
-                <td><code>{container.owner}</code></td>
-                <td><code>{container.custodian}</code></td>
-                <td>{container.blockNumber}</td>
-                <td><code>{container.transactionHash}</code></td>
+                <td data-label="Container"><Link to={`/containers/${encodeURIComponent(container.equipmentId)}`}>
+                  {containerNumber(container.equipmentId) ?? 'View equipment'} →</Link>
+                  <Reference value={container.equipmentId}/></td>
+                <td data-label="Owner"><Reference value={container.owner}/></td>
+                <td data-label="Custodian"><Reference value={container.custodian}/></td>
+                <td data-label="Block"><code>{container.blockNumber}</code></td>
+                <td data-label="Transaction"><Reference value={container.transactionHash}/></td>
               </tr>
             ))}
           </tbody>
@@ -72,4 +75,11 @@ export function Containers() {
       ))}
     </section>
   )
+}
+
+function Reference({ value }: { value: string }) {
+  return <details>
+    <summary><code>{value.slice(0, 6)}…{value.slice(-4)}</code></summary>
+    <code>{value}</code>
+  </details>
 }
