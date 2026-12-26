@@ -40,5 +40,8 @@ export async function registerContainer(registry) {
   const receipt = await registry.send(
     registry.registrar, 'register(bytes32,address,address)', equipmentId, registry.registrar, registry.outgoing,
   )
-  return { number, equipmentId, owner: registry.registrar.toLowerCase(), history: [receipt] }
+  const proposal = await registry.send(
+    registry.outgoing, 'proposeCustodyTransfer(bytes32,address)', equipmentId, registry.incoming,
+  )
+  return { number, equipmentId, owner: registry.registrar.toLowerCase(), history: [receipt, proposal] }
 }
