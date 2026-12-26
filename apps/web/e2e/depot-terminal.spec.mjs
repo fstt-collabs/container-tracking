@@ -108,4 +108,14 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(reports.getByText('Gate-out saved for trip #' + trip.id + '.')).toBeVisible()
     return filed
   })
+
+  await test.step('Operations sees the last depot checkpoint and the missing gate-in', async () => {
+    await useRole(page, 'OPS')
+    await expect(reports.getByText('Awaiting gate-in report', { exact: true })).toBeVisible()
+    await expect(reports.getByText('Last reported at North Depot · 2026-12-15 07:18:00 UTC')).toBeVisible()
+    await expect(reports.getByText('Current location is unknown until the next report.')).toBeVisible()
+    await expect(reports.getByText('Report #' + departure.id, { exact: true })).toBeVisible()
+    await expect(reports.getByText('No report yet', { exact: true })).toBeVisible()
+    await expectCustody(page, container)
+  })
 })
