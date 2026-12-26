@@ -61,6 +61,16 @@ async function fillGate(reports, action, time, evidence) {
   await reports.getByLabel('Evidence reference (optional)').fill(evidence)
 }
 
+function expectReportTimes(source, report, occurred) {
+  const times = source.locator('time')
+  return Promise.all([
+    expect(times.nth(0)).toHaveAttribute('datetime', report.occurredAt),
+    expect(times.nth(0)).toHaveText(occurred),
+    expect(times.nth(1)).toHaveAttribute('datetime', report.recordedAt),
+    expect(times.nth(1)).toHaveText(new Date(report.recordedAt).toISOString().slice(0, 19).replace('T', ' ') + ' UTC'),
+  ])
+}
+
 test('a corrected depot-to-terminal trip survives reload with finalized custody intact', async ({ page }) => {
   const container = fixture()
   const detailPath = '/containers/' + container.equipmentId
@@ -140,5 +150,15 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(reports.getByText('Awaiting gate-in report', { exact: true })).toHaveCount(0)
     await expect(reports.getByText('Last reported at Rail Terminal · 2026-12-15 08:14:00 UTC')).toBeVisible()
     return filed
+  })
+
+  const terminal = reports.locator('article section').filter({
+    has: page.getByRole('heading', { name: 'Gate-in · Rail Terminal', exact: true }),
+  })
+  await test.step('Operations sees the terminal source and separate timestamps', async () => {
+    await useRole(page, 'OPS')
+    await expect(terminal.getByText('terminal-org · terminal-1', { exact: true })).toBeVisible()
+    await expect(terminal.getByText('TRM-023-IN', { exact: true })).toBeVisible()
+    await expectReportTimes(terminal, original, '2026-12-15 08:14:00 UTC')
   })
 })
