@@ -79,6 +79,10 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
   const container = fixture()
   const detailPath = '/containers/' + container.equipmentId
   const reports = page.getByRole('region', { name: 'Facility reports' })
+  const before = await request.get('/api' + detailPath)
+  expect(before.ok()).toBe(true)
+  const baseline = await before.json()
+  expect(baseline).toMatchObject({ owner: container.owner, custodian: container.custodian })
 
   await test.step('Operations finds the finalized container by its operational number', async () => {
     await page.goto('/containers')
@@ -246,5 +250,13 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(second.getByText(revision.evidenceReference, { exact: true })).toBeVisible()
     await expect(second.getByText(revision.reason, { exact: true })).toBeVisible()
     await expectReportTimes(second, revision, '2026-12-15 08:12:00 UTC')
+  })
+
+  await test.step('Custody retains the same owner, custodian and finalized events', async () => {
+    const after = await request.get('/api' + detailPath)
+    expect(after.ok()).toBe(true)
+    expect(await after.json()).toEqual(baseline)
+
+    await expectCustody(page, container)
   })
 })
