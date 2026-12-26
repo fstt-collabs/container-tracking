@@ -71,7 +71,11 @@ function expectReportTimes(source, report, occurred) {
   ])
 }
 
-test('a corrected depot-to-terminal trip survives reload with finalized custody intact', async ({ page }) => {
+function roleHeaders(role) {
+  return { Authorization: 'Bearer ' + process.env['DEMO_' + role + '_TOKEN'] }
+}
+
+test('a corrected depot-to-terminal trip survives reload with finalized custody intact', async ({ page, request }) => {
   const container = fixture()
   const detailPath = '/containers/' + container.equipmentId
   const reports = page.getByRole('region', { name: 'Facility reports' })
@@ -160,5 +164,17 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(terminal.getByText('terminal-org · terminal-1', { exact: true })).toBeVisible()
     await expect(terminal.getByText('TRM-023-IN', { exact: true })).toBeVisible()
     await expectReportTimes(terminal, original, '2026-12-15 08:14:00 UTC')
+    await expect(reports.getByText('Correct gate-in', { exact: true })).toHaveCount(0)
+  })
+
+  const correctionPath = '/api/reports/' + original.id + '/corrections'
+  const correction = {
+    occurredAt: '2026-12-15T09:12:00+01:00',
+    evidenceReference: original.evidenceReference,
+    reason: 'Checked terminal receipt',
+  }
+  await test.step('The API refuses a correction from Operations', async () => {
+    const response = await request.post(correctionPath, { headers: roleHeaders('OPS'), data: correction })
+    expect(response.status()).toBe(403)
   })
 })
