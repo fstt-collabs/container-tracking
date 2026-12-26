@@ -34,7 +34,7 @@ func (s *Store) Record(ctx context.Context, actor Actor, active map[string]strin
 
 func (s *Store) Correct(ctx context.Context, actor Actor, active map[string]string, id int64, c Correction) (Report, error) {
 	reason := strings.TrimSpace(c.Reason)
-	if reason == "" {
+	if reason == "" || strings.ContainsRune(reason, 0) {
 		return Report{}, ErrInvalid
 	}
 	return s.appendVersion(ctx, actor, active, id, "", c.Passage, &reason)
@@ -56,6 +56,9 @@ func (a Actor) canReport(kind, origin, destination string) bool {
 func (s *Store) appendVersion(ctx context.Context, actor Actor, active map[string]string, target int64, kind string, p Passage, reason *string) (Report, error) {
 	if p.OccurredAt.IsZero() {
 		return Report{}, ErrInvalid
+	}
+	if err := normalizeReference(&p.Evidence); err != nil {
+		return Report{}, err
 	}
 	tx, err := s.db.Begin(ctx)
 	if err != nil {

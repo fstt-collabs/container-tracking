@@ -31,6 +31,9 @@ func (s *Store) Create(ctx context.Context, actor Actor, p Plan, registrationTx 
 	if p.OriginID != depot.ID || p.DestinationID != terminal.ID {
 		return Movement{}, ErrInvalid
 	}
+	if err := normalizeReference(&p.DispatchReference); err != nil {
+		return Movement{}, err
+	}
 	m := planned("", p.EquipmentID, p.DispatchReference)
 	err := s.db.QueryRow(ctx, `INSERT INTO movements
 (registry,equipment_id,registration_tx,origin_id,destination_id,dispatch_reference,planned_by,planning_org)
