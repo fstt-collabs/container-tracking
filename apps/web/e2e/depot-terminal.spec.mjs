@@ -226,4 +226,25 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(terminal.getByText('Corrected', { exact: true })).toBeVisible()
     await expectReportTimes(terminal, revision, '2026-12-15 08:12:00 UTC')
   })
+
+  await test.step('The audit trail keeps the original and effective version with their sources', async () => {
+    const audit = terminal.locator('details')
+    await audit.getByText('View original and revisions (2)', { exact: true }).click()
+    const versions = audit.locator('section')
+    await expect(versions).toHaveCount(2)
+    const first = versions.nth(0)
+    await expect(first.getByRole('heading')).toHaveText('Original #' + original.id)
+    await expect(first.getByText('terminal-org · terminal-1', { exact: true })).toBeVisible()
+    await expect(first.getByText(original.evidenceReference, { exact: true })).toBeVisible()
+    await expectReportTimes(first, original, '2026-12-15 08:14:00 UTC')
+
+    const second = versions.nth(1)
+    await expect(second.getByRole('heading')).toHaveText(
+      'Revision #' + revision.id + ' · corrects #' + original.id + ' · effective',
+    )
+    await expect(second.getByText('terminal-org · terminal-2', { exact: true })).toBeVisible()
+    await expect(second.getByText(revision.evidenceReference, { exact: true })).toBeVisible()
+    await expect(second.getByText(revision.reason, { exact: true })).toBeVisible()
+    await expectReportTimes(second, revision, '2026-12-15 08:12:00 UTC')
+  })
 })
