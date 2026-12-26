@@ -30,3 +30,9 @@ docker compose --env-file .env.example --project-name PROJECT down --volumes --r
 | Operations reloads the same trip URL | Enter demo access again. The original 08:14 and corrected 08:12 gate-in are both available with their source, server entry time and evidence. The owner, current custodian and ordered chain events match the initial view. |
 
 The scenario uses 15 December 2026 for the reported passage times. Recorded times come from the live server clock, so they vary by run. For a manual walkthrough with your own local data, use [Search and report a container trip](container-history-demo.md).
+
+## Operator validation
+
+Arrange a walkthrough with dispatch, the depot, the terminal and operations using a redacted example. Confirm when the equipment number is assigned and what information each gate uses to identify the correct move. Verify what each site counts as passage, the source of its timestamps and which references it can share. Ask when operations follows up on missing gate-in and whether a second terminal operator needs approval to append a correction.
+
+Record any operator-confirmed changes and keep pending decisions in the [pilot review](depot-to-terminal-pilot-review.md#operator-validation). The automated run uses synthetic data and records technical acceptance for issue [#23](https://github.com/fstt-collabs/container-tracking/issues/23).
