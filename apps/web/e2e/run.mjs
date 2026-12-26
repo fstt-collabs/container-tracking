@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url)
 async function verify(signal) {
   const stack = demoStack(signal)
   console.log('Starting isolated demo project ' + stack.project)
+  let failure
   try {
     await stack.startInfrastructure()
     const registry = await deployRegistry(stack.compose)
@@ -30,8 +31,20 @@ async function verify(signal) {
       },
       signal,
     })
+  } catch (error) {
+    failure = error
+    if (!signal.aborted) {
+      await stack.compose(['logs', '--no-color', '--tail', '30', 'api', 'web', 'db'])
+        .catch(() => console.error('Could not read logs for ' + stack.project))
+    }
+    throw error
   } finally {
-    await stack.cleanup()
+    try {
+      await stack.cleanup()
+    } catch (cleanupError) {
+      console.error('Could not clean up Compose project ' + stack.project)
+      if (!failure) throw cleanupError
+    }
   }
 }
 
