@@ -87,6 +87,8 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 	handle("GET /api/containers/search", searchNumber)
 	handle("GET /api/containers/{equipmentId}/movements", p.list)
 	handle("POST /api/movements", p.create)
+	handle("POST /api/movements/{id}/reports", p.report)
+	handle("POST /api/reports/{id}/corrections", p.correct)
 }
 
 var errAmbiguous = errors.New("multiple registrations match this number")
