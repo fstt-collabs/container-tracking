@@ -177,4 +177,9 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     const response = await request.post(correctionPath, { headers: roleHeaders('OPS'), data: correction })
     expect(response.status()).toBe(403)
   })
+
+  await test.step('The depot credential cannot correct the terminal report', async () => {
+    const response = await request.post(correctionPath, { headers: roleHeaders('DEPOT'), data: correction })
+    expect(response.status()).toBe(403)
+  })
 })
