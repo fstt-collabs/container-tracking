@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useDemo } from './DemoSession'
 import { loadTrips } from './movement-api'
 import { validEquipment } from './movement-data'
@@ -7,16 +8,16 @@ import { MovementHistory } from './MovementHistory'
 import { PlanForm } from './PlanForm'
 import { GateForm } from './GateForm'
 import { TripFinder } from './TripFinder'
+import { resolveTrip } from './trip-link'
+import { TripLink } from './TripLink'
 
 export function MovementPanel({ equipmentId }: { equipmentId: string }) {
   const { session, open } = useDemo()
-  const [selection, choose] = useState({ equipmentId, id: '' })
   if (!validEquipment(equipmentId)) return null
   return <section className="panel" aria-labelledby="movement-heading">
     <span className="eyebrow">Operations</span>
     <h2 id="movement-heading">Facility reports</h2>
-    {session ? <Trips key={equipmentId + ':' + session.serial} equipmentId={equipmentId} session={session}
-      selected={selection.equipmentId === equipmentId ? selection.id : ''} select={id => choose({ equipmentId, id })}/>
+    {session ? <Trips key={equipmentId + ':' + session.serial} equipmentId={equipmentId} session={session}/>
       : <><p>Enter demo access to view planned trips and reported checkpoints.</p>
         <button onClick={open}>Access reports</button></>}
   </section>
@@ -24,9 +25,11 @@ export function MovementPanel({ equipmentId }: { equipmentId: string }) {
 
 type Session = NonNullable<ReturnType<typeof useDemo>['session']>
 
-function Trips({ equipmentId, session, selected, select }: {
-  equipmentId: string; session: Session; selected: string; select: (id: string) => void
-}) {
+function Trips({ equipmentId, session }: { equipmentId: string; session: Session }) {
+  const [params, setParams] = useSearchParams()
+  function select(id: string) {
+    setParams(id ? { trip: id } : {}, { replace: true, preventScrollReset: true })
+  }
   const [trips, setTrips] = useState<Trip[]>()
   const [failure, setFailure] = useState('')
   const [notice, setNotice] = useState('')
@@ -69,7 +72,7 @@ function Trips({ equipmentId, session, selected, select }: {
   if (failure) return <><p role="alert">{notice && notice + ' Refresh failed. '}{failure}</p><button onClick={reload}>Retry reports</button></>
   if (!trips) return <p role="status">Loading reports…</p>
 
-  const trip = selected ? trips.find(t => t.plan.id === selected) : trips[0]
+  const { trip, error } = resolveTrip(trips, params)
   const controls = { access: session, onSaved: saved, reload }
   const gate = session.role === 'DEPOT' ? 'gate_out'
     : session.role === 'TERMINAL' || session.role === 'SUPERVISOR' ? 'gate_in' : null
@@ -89,9 +92,13 @@ function Trips({ equipmentId, session, selected, select }: {
         if (canDiscard()) { setNotice(''); reload() }
       }}>Refresh reports</button>
     </div>
-    {selected && !trip && <p role="alert">The selected trip is no longer available. Check the registration before continuing.</p>}
+    {error && <>
+      <p role="alert">{error}</p>
+      <button className="secondary" onClick={() => chooseTrip('')}>Clear trip link</button>
+    </>}
+    {trip && <TripLink key={trip.plan.id} equipmentId={equipmentId} id={trip.plan.id}/>}
     {!trips.length && <p>No road trips planned for this container.</p>}
-    {session.role === 'DISPATCH' && (!selected || trip) && <PlanForm {...controls} equipmentId={equipmentId}/>}
+    {session.role === 'DISPATCH' && !error && <PlanForm {...controls} equipmentId={equipmentId}/>}
     {gate && trip && <GateForm key={'gate-' + trip.plan.id} {...controls} trip={trip} kind={gate}/>}
     {trip && <MovementHistory key={'history-' + trip.plan.id} trip={trip}/>}
   </>

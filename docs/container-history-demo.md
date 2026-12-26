@@ -31,6 +31,12 @@ The local interface uses the [movement API](movement-api.md) and the existing fi
 
 Open **Find trip** above the trip history. Enter an ID such as #42, part of a dispatch reference, a facility name or a gate receipt. Narrow the matches by checkpoint status. A receipt from an earlier version identifies the trip and the original report. Select the result and expand the relevant gate to compare versions. The current checkpoint stays effective. Closing the finder leaves the current trip and unsaved form alone.
 
+## Reopen a specific trip
+
+Choose a trip and use **Copy trip link**. If clipboard access is unavailable, select the displayed URL and copy it manually. The link includes only the equipment ID and trip ID. Open it in another tab and enter your own demo access. Verify that the same trip opens even when a newer plan exists. Bare container links still open the newest plan.
+
+If the trip is missing or the link has conflicting IDs, no reporting form appears. Check the container, then choose the intended trip explicitly or use **Clear trip link** to return to the default view. The custody section remains available.
+
 ## Recovery checks
 
 - Use a missing number, then correct the input and retry. A disabled demo or missing credential needs setup before lookup.

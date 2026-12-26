@@ -109,6 +109,10 @@ label input, textarea, select { width: 100%; min-width: 0; font-size: 1rem; font
 .trip-finder li button[aria-current] { border-color: var(--accent) }
 .trip-finder li span:not(.badge) { display: block; color: var(--muted); font-weight: 400 }
 .trip-finder .badge { margin-left: .5rem }
+.trip-link { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem }
+.trip-link button { color: var(--accent); text-decoration: underline; text-underline-offset: 3px }
+.trip-link span { font-size: .9rem; color: var(--muted) }
+.trip-link label { width: 100%; margin: 0 }
 .time-fields { display: grid; grid-template-columns: minmax(0,2fr) minmax(7rem,1fr); gap: .7rem }
 [role="alert"], .panel [role="alert"] { color: #912d1e; background: #ffebe4; padding: .8rem; border-radius: .5rem; margin-block: .8rem }
 @media (max-width: 960px) {
