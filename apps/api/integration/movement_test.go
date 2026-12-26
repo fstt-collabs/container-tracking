@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -179,6 +180,24 @@ func checkMovements(t *testing.T, router http.Handler, db *pgxpool.Pool, address
 	other, err := reopened.List(ctx, equipment, "replacement")
 	if err != nil || len(other) != 0 {
 		t.Fatal(other, err)
+	}
+	actors := movement.PilotActors()
+	tripID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reportID, err := strconv.ParseInt(latest, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	passage := movement.Passage{OccurredAt: original.OccurredAt}
+	for _, active := range []map[string]string{{}, {equipment: "replacement"}} {
+		if _, err := reopened.Record(ctx, actors["DEPOT"], active, tripID, movement.Gate{Kind: "gate_out", Passage: passage}); err != movement.ErrMissing {
+			t.Fatalf("obsolete trip: %v", err)
+		}
+		if _, err := reopened.Correct(ctx, actors["TERMINAL"], active, reportID, movement.Correction{Passage: passage, Reason: "checked receipt"}); err != movement.ErrMissing {
+			t.Fatalf("obsolete report: %v", err)
+		}
 	}
 	foreign, err := movement.Open(ctx, db, "other")
 	if err != nil {
