@@ -21,5 +21,24 @@ export async function deployRegistry(compose) {
   ], { capture: true }))
   const address = deployment.deployedTo
   if (!/^0x[0-9a-f]{40}$/i.test(address)) throw new Error('Foundry did not return a deployed registry address')
-  return { address, cast, registrar, outgoing, incoming }
+  async function send(from, signature, ...values) {
+    const receipt = await cast(['send', ...rpc, '--from', from, '--unlocked', '--json', address, signature, ...values])
+    const blockNumber = Number(receipt.blockNumber)
+    if (Number(receipt.status) !== 1 || !Number.isSafeInteger(blockNumber) || blockNumber < 1 ||
+        !/^0x[0-9a-f]{64}$/i.test(receipt.transactionHash) || receipt.logs?.length !== 1) {
+      throw new Error('Invalid transaction receipt for ' + signature)
+    }
+    return { blockNumber, logIndex: Number(receipt.logs[0].logIndex), transactionHash: receipt.transactionHash }
+  }
+
+  return { address, registrar, outgoing, incoming, send }
+}
+
+export async function registerContainer(registry) {
+  const number = 'MSCU1234567'
+  const equipmentId = '0x' + Buffer.from(number, 'ascii').toString('hex').padEnd(64, '0')
+  const receipt = await registry.send(
+    registry.registrar, 'register(bytes32,address,address)', equipmentId, registry.registrar, registry.outgoing,
+  )
+  return { number, equipmentId, owner: registry.registrar.toLowerCase(), history: [receipt] }
 }
