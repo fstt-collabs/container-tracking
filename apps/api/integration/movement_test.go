@@ -114,6 +114,15 @@ func checkMovements(t *testing.T, router http.Handler, db *pgxpool.Pool, address
 		t.Fatal("unexpected previous plans")
 	}
 	plan := planBody(equipment)
+	for _, body := range []string{
+		"{}", strings.Replace(plan, "north-depot", "unknown", 1),
+		strings.Replace(plan, "{", `{"plannedBy":"other",`, 1),
+		strings.Replace(plan, "{", `{"dispatchReference":"bad\u0000ref",`, 1),
+		plan + plan,
+	} {
+		c.post("DISPATCH", "/movements", body, 400)
+	}
+	c.post("DISPATCH", "/movements", plan+strings.Repeat(" ", 16<<10), 413)
 	c.post("", "/movements", plan, 401)
 	c.post("OPS", "/movements", plan, 403)
 	c.post("DISPATCH", "/movements", strings.Replace(plan, "rail-terminal", "north-depot", 1), 400)
@@ -134,6 +143,15 @@ func checkMovements(t *testing.T, router http.Handler, db *pgxpool.Pool, address
 	const in = `{"kind":"gate_in","occurredAt":"2020-12-15T09:14:00+01:00","evidenceReference":"receipt"}`
 	const fix = `{"reason":"verified receipt","occurredAt":"2020-12-15T09:12:00+01:00"}`
 	c.post("TERMINAL", path, out, 403)
+	for _, body := range []string{
+		`{"kind":"gate_out"}`,
+		`{"kind":"gate_out","occurredAt":null}`,
+		strings.Replace(out, "+01:00", "", 1),
+		strings.Replace(out, "gate_out", "pickup", 1),
+		strings.Replace(out, "{", `{"evidenceReference":"bad\u0000ref",`, 1),
+	} {
+		c.post("DEPOT", path, body, 400)
+	}
 	c.post("DEPOT", path, in, 403)
 	c.post("DEPOT", path, strings.Replace(out, "{", `{"facilityId":"rail-terminal",`, 1), 400)
 	departure := c.compete("DEPOT", path, out)
@@ -151,6 +169,7 @@ func checkMovements(t *testing.T, router http.Handler, db *pgxpool.Pool, address
 		c.post(role, revise, fix, 403)
 	}
 	c.post("TERMINAL", revise, strings.Replace(fix, "verified receipt", " ", 1), 400)
+	c.post("TERMINAL", revise, strings.Replace(fix, "verified receipt", `bad\u0000reason`, 1), 400)
 	c.post("TERMINAL", revise, strings.Replace(fix, "{", `{"kind":"gate_out",`, 1), 400)
 	revision := c.compete("SUPERVISOR", revise, fix)
 	c.post("TERMINAL", revise, fix, 409)
