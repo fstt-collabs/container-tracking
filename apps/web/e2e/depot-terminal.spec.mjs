@@ -46,7 +46,7 @@ async function submitForm(page, button, endpoint) {
   ])
   expect(response.status(), endpoint).toBe(201)
   const result = await response.json()
-  if (endpoint.endsWith('/reports')) {
+  if (endpoint.endsWith('/reports') || endpoint.endsWith('/corrections')) {
     const serverTime = Date.parse(response.headers().date)
     const recorded = Date.parse(result.recordedAt)
     expect(Math.abs(recorded - serverTime), 'recorded time is assigned at acceptance').toBeLessThan(10_000)
@@ -181,5 +181,22 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
   await test.step('The depot credential cannot correct the terminal report', async () => {
     const response = await request.post(correctionPath, { headers: roleHeaders('DEPOT'), data: correction })
     expect(response.status()).toBe(403)
+  })
+
+  const revision = await test.step('A second operator at Rail Terminal corrects the effective gate-in', async () => {
+    await useRole(page, 'SUPERVISOR')
+    await fillGate(reports, 'Correct gate-in', '2026-12-15T09:12:00', correction.evidenceReference)
+    await reports.getByLabel('Correction reason').fill(correction.reason)
+    const filed = await submitForm(page, 'Save correction', correctionPath)
+    expect(filed).toMatchObject({
+      kind: 'gate_in', movementId: trip.id, facilityId: 'rail-terminal',
+      organizationId: 'terminal-org', authorId: 'terminal-2', evidenceReference: original.evidenceReference,
+      reason: correction.reason, correctsReportId: original.id,
+    })
+    expect(filed.id).not.toBe(original.id)
+    expect(new Date(filed.occurredAt).toISOString()).toBe('2026-12-15T08:12:00.000Z')
+    expect(Date.parse(filed.recordedAt)).toBeGreaterThanOrEqual(Date.parse(original.recordedAt))
+    await expect(reports.getByText('Last reported at Rail Terminal · 2026-12-15 08:12:00 UTC · Corrected')).toBeVisible()
+    return filed
   })
 })
