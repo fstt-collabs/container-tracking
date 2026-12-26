@@ -17,6 +17,9 @@ func targetID(r *http.Request) (int64, error) {
 }
 
 func (p *Pilot) report(r *http.Request, req pilotRequest) (any, error) {
+	if req.actor.Role != "reporter" {
+		return nil, movement.ErrForbidden
+	}
 	id, err := targetID(r)
 	if err != nil {
 		return nil, err
@@ -29,6 +32,9 @@ func (p *Pilot) report(r *http.Request, req pilotRequest) (any, error) {
 }
 
 func (p *Pilot) correct(r *http.Request, req pilotRequest) (any, error) {
+	if req.actor.Role != "reporter" {
+		return nil, movement.ErrForbidden
+	}
 	id, err := targetID(r)
 	if err != nil {
 		return nil, err
