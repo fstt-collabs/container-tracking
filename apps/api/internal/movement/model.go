@@ -7,10 +7,11 @@ import (
 )
 
 var (
-	ErrInvalid   = errors.New("invalid movement or report")
-	ErrForbidden = errors.New("action not allowed for this identity")
-	ErrMissing   = errors.New("record not found")
-	ErrConflict  = errors.New("gate already reported or corrected, reload before submitting")
+	ErrInvalid       = errors.New("invalid movement or report")
+	ErrForbidden     = errors.New("action not allowed for this identity")
+	ErrMissing       = errors.New("record not found")
+	ErrDuplicateGate = errors.New("gate already reported, correct the existing report")
+	ErrStaleReport   = errors.New("report already corrected, reload the latest version")
 )
 
 type Actor struct {

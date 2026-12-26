@@ -101,7 +101,12 @@ VALUES ($1::text::bigint,$2,$3,$4,$5,$6,$7,$8::text::bigint,$9)
 RETURNING id::text,recorded_at,occurred_at`, r.MovementID, r.Kind, r.OccurredAt, r.Facility, r.Organization, r.Author, r.Evidence, r.Corrects, r.Reason).Scan(&r.ID, &r.RecordedAt, &r.OccurredAt)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return Report{}, ErrConflict
+		switch pgErr.ConstraintName {
+		case "one_gate_original":
+			return Report{}, ErrDuplicateGate
+		case "one_gate_successor":
+			return Report{}, ErrStaleReport
+		}
 	}
 	if err != nil {
 		return Report{}, err

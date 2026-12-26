@@ -76,8 +76,10 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 				pilotError(w, 403, "forbidden", err.Error())
 			case movement.ErrMissing:
 				pilotError(w, 404, "missing", err.Error())
-			case movement.ErrConflict:
-				pilotError(w, 409, "conflict", err.Error())
+			case movement.ErrDuplicateGate:
+				pilotError(w, 409, "duplicate_gate", err.Error())
+			case movement.ErrStaleReport:
+				pilotError(w, 409, "stale_report", err.Error())
 			case errAmbiguous:
 				pilotError(w, 409, "ambiguous", err.Error())
 			default:

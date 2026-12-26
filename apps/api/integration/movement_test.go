@@ -77,6 +77,14 @@ func (c pilotClient) compete(role, path, body string) string {
 	if first.Code != 201 || second.Code != 409 {
 		c.t.Fatalf("race: %d %s / %d %s", first.Code, first.Body, second.Code, second.Body)
 	}
+	want := "duplicate_gate"
+	if strings.HasSuffix(path, "/corrections") {
+		want = "stale_report"
+	}
+	var failure struct{ Code string }
+	if err := json.Unmarshal(second.Body.Bytes(), &failure); err != nil || failure.Code != want {
+		c.t.Fatalf("expected %s, got %s", want, second.Body)
+	}
 	var reply struct{ ID string }
 	if err := json.Unmarshal(first.Body.Bytes(), &reply); err != nil {
 		c.t.Fatal(err)
