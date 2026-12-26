@@ -38,9 +38,20 @@ async function expectCustody(page, container) {
   }
 }
 
+async function submitForm(page, button, endpoint) {
+  const [response] = await Promise.all([
+    page.waitForResponse(result => result.request().method() === 'POST' &&
+      new URL(result.url()).pathname === endpoint),
+    page.getByRole('button', { name: button, exact: true }).click(),
+  ])
+  expect(response.status(), endpoint).toBe(201)
+  return response.json()
+}
+
 test('a corrected depot-to-terminal trip survives reload with finalized custody intact', async ({ page }) => {
   const container = fixture()
   const detailPath = '/containers/' + container.equipmentId
+  const reports = page.getByRole('region', { name: 'Facility reports' })
 
   await test.step('Operations finds the finalized container by its operational number', async () => {
     await page.goto('/containers')
@@ -52,5 +63,20 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(page).toHaveURL(url => url.pathname === detailPath)
     await expect(page.getByRole('heading', { name: container.number, exact: true })).toBeVisible()
     await expectCustody(page, container)
+  })
+
+  const trip = await test.step('Dispatch plans a road trip for that equipment ID', async () => {
+    await useRole(page, 'DISPATCH')
+    await reports.getByText('Plan a road trip', { exact: true }).click()
+    await reports.getByLabel('Dispatch reference (optional)').fill('DSP-023')
+    const created = await submitForm(page, 'Save road trip', '/api/movements')
+    expect(created).toMatchObject({
+      equipmentId: container.equipmentId, mode: 'road', dispatchReference: 'DSP-023',
+      plannedBy: 'dispatcher', planningOrganizationId: 'pilot-dispatch',
+    })
+    await expect(page).toHaveURL(url => url.searchParams.get('trip') === created.id)
+    await expect(reports.getByRole('heading', { name: 'North Depot → Rail Terminal' })).toBeVisible()
+    await expect(reports.getByText('Trip #' + created.id + ' · DSP-023')).toBeVisible()
+    return created
   })
 })
