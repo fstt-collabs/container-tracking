@@ -199,4 +199,19 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(reports.getByText('Last reported at Rail Terminal · 2026-12-15 08:12:00 UTC · Corrected')).toBeVisible()
     return filed
   })
+
+  await test.step('The original terminal report is now a stale correction target', async () => {
+    const response = await request.post(correctionPath, { headers: roleHeaders('TERMINAL'), data: correction })
+    expect(response.status()).toBe(409)
+    expect(await response.json()).toMatchObject({ code: 'stale_report' })
+
+    const movementHistory = await request.get('/api' + detailPath + '/movements', { headers: roleHeaders('OPS') })
+    expect(movementHistory.ok()).toBe(true)
+    const history = await movementHistory.json()
+    const saved = history.movements.find(movement => movement.id === trip.id)
+    expect(saved).toMatchObject({
+      latestReportId: revision.id, effectiveGateOutId: departure.id, effectiveGateInId: revision.id,
+    })
+    expect(saved.reports).toEqual([departure, original, revision])
+  })
 })
