@@ -59,6 +59,10 @@ function Trips({ equipmentId, session }: { equipmentId: string; session: Session
   }
 
   function canDiscard() {
+    if (document.querySelector('[data-saving="true"]')) {
+      window.alert('Wait for the save to finish before changing or refreshing the trip.')
+      return false
+    }
     return !document.querySelector('[data-dirty="true"]') || window.confirm('Discard unsaved form changes?')
   }
 
@@ -98,7 +102,7 @@ function Trips({ equipmentId, session }: { equipmentId: string; session: Session
     </>}
     {trip && <TripLink key={trip.plan.id} equipmentId={equipmentId} id={trip.plan.id}/>}
     {!trips.length && <p>No road trips planned for this container.</p>}
-    {session.role === 'DISPATCH' && !error && <PlanForm {...controls} equipmentId={equipmentId}/>}
+    {session.role === 'DISPATCH' && !error && <PlanForm key={trip?.plan.id} {...controls} equipmentId={equipmentId}/>}
     {gate && trip && <GateForm key={'gate-' + trip.plan.id} {...controls} trip={trip} kind={gate}/>}
     {trip && <MovementHistory key={'history-' + trip.plan.id} trip={trip}/>}
   </>

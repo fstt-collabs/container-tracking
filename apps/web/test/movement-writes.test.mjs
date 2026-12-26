@@ -55,12 +55,23 @@ test('corrections target the effective report with a reason', async () => {
 })
 
 test('conflicts, forbidden writes and uncertain saves do not auto-retry', async () => {
-  for (const [code, status] of [['stale_report',409], ['duplicate_gate',409], ['forbidden',403], ['uncertain',201], ['network',0]]) {
+  const responses = [
+    { status: 409, responseCode: 'stale_report', code: 'stale_report' },
+    { status: 409, responseCode: 'duplicate_gate', code: 'duplicate_gate' },
+    { status: 409, responseCode: '', code: 'conflict' },
+    { status: 403, responseCode: 'forbidden', code: 'forbidden' },
+    { status: 201, responseCode: '', code: 'uncertain' },
+    { status: 200, responseCode: '', code: 'uncertain' },
+    { status: 503, responseCode: 'unavailable', code: 'uncertain' },
+    { status: 502, responseCode: '', code: 'uncertain' },
+    { status: 0, responseCode: '', code: 'network' },
+  ]
+  for (const { status, responseCode, code } of responses) {
     let calls = 0
     await assert.rejects(fileGate(access, entry, signal, async () => {
       calls++
       if (!status) throw new Error()
-      return Response.json({ code }, { status })
+      return Response.json({ code: responseCode }, { status })
     }), { code })
     assert.equal(calls, 1)
   }

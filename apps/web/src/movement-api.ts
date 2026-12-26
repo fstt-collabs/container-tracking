@@ -39,6 +39,12 @@ export async function pilotRequest(access: Access, path: string, signal: AbortSi
   const data: unknown = await response.json().catch(() => null)
   if (response.status === (body ? 201 : 200)) return data
   const code = record(data) && typeof data.code === 'string' ? data.code : ''
+  if (body && response.status === 409 && !['duplicate_gate', 'stale_report'].includes(code)) {
+    throw new PilotError('conflict', 'Conflict. Reload and review the trip before trying again.')
+  }
+  if (body && ![400, 403, 404, 409, 413].includes(response.status)) {
+    throw new PilotError('uncertain', 'Save status unknown. Reload before trying again.')
+  }
   const errors: Record<number, string> = {
     400: 'Check the required fields, references and time.',
     403: 'This credential cannot perform that action. Check your role and facility.',

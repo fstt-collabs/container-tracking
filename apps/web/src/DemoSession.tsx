@@ -25,6 +25,10 @@ export function DemoSession({ children }: { children: ReactNode }) {
   const serial = useRef(0)
   function open() { dialog.current?.showModal() }
   function change(next: Session | null) {
+    if (document.querySelector('[data-saving="true"]')) {
+      window.alert('Wait for the save to finish before changing demo access.')
+      return
+    }
     if (session && document.querySelector('[data-dirty="true"]')
         && !window.confirm('Discard the unsaved form and change demo access?')) return
     serial.current++
