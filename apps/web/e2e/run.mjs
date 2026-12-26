@@ -19,7 +19,8 @@ async function verify(signal) {
     await stack.startApplication(registry.address)
     const baseURL = await stack.webURL()
     await checkHealth(baseURL, signal)
-    await finalizeThrough(baseURL, container.history.at(-1).blockNumber, signal)
+    const custodyBlock = container.history.at(-1).blockNumber
+    await finalizeThrough(baseURL, custodyBlock, signal)
     console.log('Finalized registration and handover for ' + container.number)
 
     await run(process.execPath, [require.resolve('@playwright/test/cli'), 'test', ...process.argv.slice(2)], {
@@ -31,6 +32,10 @@ async function verify(signal) {
       },
       signal,
     })
+    if (await registry.blockNumber() !== custodyBlock) {
+      throw new Error('The Anvil head moved during the facility reporting scenario')
+    }
+    console.log('Anvil head is still at the finalized custody acceptance block')
   } catch (error) {
     failure = error
     if (!signal.aborted) {

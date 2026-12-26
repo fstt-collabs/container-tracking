@@ -31,7 +31,10 @@ export async function deployRegistry(compose) {
     return { blockNumber, logIndex: Number(receipt.logs[0].logIndex), transactionHash: receipt.transactionHash }
   }
 
-  return { address, registrar, outgoing, incoming, send }
+  return {
+    address, registrar, outgoing, incoming, send,
+    blockNumber: () => cast(['block-number', ...rpc]),
+  }
 }
 
 export async function registerContainer(registry) {
