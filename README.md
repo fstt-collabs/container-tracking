@@ -121,4 +121,6 @@ See the [custody handover walkthrough](docs/custody-handover-demo.md) to follow 
 
 ## Local road movement demo
 
+Follow the [container history walkthrough](docs/container-history-demo.md) to search by number, select a trip, report both gates and inspect corrections in the web app.
+
 Use the [movement API walkthrough](docs/movement-api.md#run-the-local-demo) to enable the five local identities, plan a road leg for a registered container and verify a late gate-in and its correction. Demo routes are disabled by default.
