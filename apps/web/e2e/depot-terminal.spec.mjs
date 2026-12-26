@@ -48,6 +48,13 @@ async function submitForm(page, button, endpoint) {
   return response.json()
 }
 
+async function fillGate(reports, action, time, evidence) {
+  await reports.getByText(action, { exact: true }).click()
+  await reports.getByLabel('Occurrence time').fill(time)
+  await reports.getByLabel('UTC offset').fill('+01:00')
+  await reports.getByLabel('Evidence reference (optional)').fill(evidence)
+}
+
 test('a corrected depot-to-terminal trip survives reload with finalized custody intact', async ({ page }) => {
   const container = fixture()
   const detailPath = '/containers/' + container.equipmentId
@@ -86,5 +93,19 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
     await expect(reports.getByText('Both gate reports pending', { exact: true })).toBeVisible()
     await expect(reports.getByText('No report yet', { exact: true })).toHaveCount(2)
     await expect(reports.getByText('Last reported at', { exact: false })).toHaveCount(0)
+  })
+
+  const tripReportsPath = '/api/movements/' + trip.id + '/reports'
+  const departure = await test.step('North Depot files gate-out for the selected trip', async () => {
+    await useRole(page, 'DEPOT')
+    await expect(reports.getByLabel('Road trip')).toHaveValue(trip.id)
+    await fillGate(reports, 'Report gate-out', '2026-12-15T08:18:00', 'DEP-023-OUT')
+    const filed = await submitForm(page, 'Save gate-out', tripReportsPath)
+    expect(filed).toMatchObject({
+      kind: 'gate_out', movementId: trip.id, facilityId: 'north-depot',
+      organizationId: 'depot-org', authorId: 'depot-1', evidenceReference: 'DEP-023-OUT',
+    })
+    await expect(reports.getByText('Gate-out saved for trip #' + trip.id + '.')).toBeVisible()
+    return filed
   })
 })
