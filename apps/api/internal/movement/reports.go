@@ -46,9 +46,9 @@ func (a Actor) canReport(kind, origin, destination string) bool {
 	}
 	switch kind {
 	case "gate_out":
-		return a.Facility == origin && a.Organization == "depot-org"
+		return a.Facility == origin && a.Organization == depotOrg
 	case "gate_in":
-		return a.Facility == destination && a.Organization == "terminal-org"
+		return a.Facility == destination && a.Organization == terminalOrg
 	}
 	return false
 }
