@@ -2,6 +2,8 @@
 
 The local interface uses the [movement API](movement-api.md) and the existing finalized registry. The steps below exercise the depot-to-terminal pilot for #23. They create persistent local data. Use an idle demo chain and synthetic references.
 
+For a disposable environment that runs the walkthrough automatically, see [Verify the depot-to-terminal demo](depot-to-terminal-e2e.md).
+
 ## Before opening the page
 
 1. Follow the [README](../README.md#register-a-container) to set up the stack, deploy the registry and finalize a container. This example uses MSCU1234567. A registration must appear at /containers before it can be found by number.
