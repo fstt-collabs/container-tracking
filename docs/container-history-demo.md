@@ -27,6 +27,10 @@ The local interface uses the [movement API](movement-api.md) and the existing fi
 6. As **Operations**, expand **View original and revisions**. Confirm the original 08:14 UTC entry by terminal-1 and effective 08:12 UTC revision by terminal-2, both entry times, the source, evidence and reason. Refresh custody and compare with step 1. The reporting steps must leave finalized custody untouched.
 7. Open the copied link in a fresh tab. Re-enter demo access, select the same trip ID, and confirm the correction persists. Check another trip if present. Only reports for the selected trip should appear. If a terminal report was entered before a depot report, the terminal stays the latest checkpoint.
 
+## Find a trip by reference
+
+Open **Find trip** above the trip history. Enter an ID such as #42, part of a dispatch reference, a facility name or a gate receipt. Narrow the matches by checkpoint status. A receipt from an earlier version identifies the trip and the original report. Select the result and expand the relevant gate to compare versions. The current checkpoint stays effective. Closing the finder leaves the current trip and unsaved form alone.
+
 ## Recovery checks
 
 - Use a missing number, then correct the input and retry. A disabled demo or missing credential needs setup before lookup.

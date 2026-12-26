@@ -101,6 +101,14 @@ fieldset { border: 0; padding: 0; min-width: 0; margin-bottom: 1rem }
 label { display: grid; gap: .35rem; margin-top: .85rem; font-size: .9rem; font-weight: 650; min-width: 0 }
 label input, textarea, select { width: 100%; min-width: 0; font-size: 1rem; font-weight: 400 }
 .tools label { flex: 1 1 17rem; max-width: 100%; margin: 0 }
+.trip-finder { width: min(540px, 94%); max-height: 88dvh }
+.trip-finder .tools { align-items: center; gap: .4rem }
+.trip-finder ul { list-style: none; padding: 0; margin: .5rem 0 0 }
+.trip-finder li + li { margin-top: .5rem }
+.trip-finder li button { width: 100%; text-align: left; overflow-wrap: anywhere }
+.trip-finder li button[aria-current] { border-color: var(--accent) }
+.trip-finder li span:not(.badge) { display: block; color: var(--muted); font-weight: 400 }
+.trip-finder .badge { margin-left: .5rem }
 .time-fields { display: grid; grid-template-columns: minmax(0,2fr) minmax(7rem,1fr); gap: .7rem }
 [role="alert"], .panel [role="alert"] { color: #912d1e; background: #ffebe4; padding: .8rem; border-radius: .5rem; margin-block: .8rem }
 @media (max-width: 960px) {
