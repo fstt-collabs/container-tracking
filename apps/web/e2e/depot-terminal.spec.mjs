@@ -25,6 +25,8 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
 
   await test.step('Operations finds the finalized container by its operational number', async () => {
     await page.goto('/containers')
+    const link = page.getByRole('link', { name: container.number + ' →', exact: true })
+    await expect(link).toHaveAttribute('href', detailPath)
     await useRole(page, 'OPS')
     await page.getByRole('searchbox', { name: 'Container number' }).fill('  ' + container.number.toLowerCase() + '  ')
     await page.getByRole('button', { name: 'Search', exact: true }).click()
