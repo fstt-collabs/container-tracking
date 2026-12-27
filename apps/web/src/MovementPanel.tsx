@@ -21,7 +21,12 @@ export function MovementPanel({ equipmentId, journey, failure, reload, retired }
   const [params, setParams] = useSearchParams()
   const [notice, setNotice] = useState('')
   const selectingSaved = useRef(false)
-  const navigation = useBlocker(() => !selectingSaved.current && !!document.querySelector('[data-saving=true]'))
+  const navigation = useBlocker(({ currentLocation, nextLocation }) => {
+    if (selectingSaved.current) return false
+    if (document.querySelector('[data-saving=true]')) return true
+    return currentLocation.pathname !== nextLocation.pathname &&
+      !!document.querySelector('[data-dirty=true]') && !window.confirm('Discard unsaved form changes?')
+  })
   useEffect(() => {
     if (navigation.state === 'blocked') navigation.reset()
   }, [navigation])

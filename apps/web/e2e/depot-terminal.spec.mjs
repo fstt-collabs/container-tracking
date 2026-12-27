@@ -337,6 +337,24 @@ test('quick search opens a finalized container using the keyboard', async ({ pag
   await expect(page).toHaveURL(url => url.pathname === '/containers/' + equipmentId)
 })
 
+test('mobile registry and restricted timeline keep data and access controls in reach', async ({ page }) => {
+  const { number } = fixture()
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto('/containers')
+  const registration = page.getByRole('link', { name: number + ' →', exact: true })
+  await expect(registration).toBeVisible()
+  const table = page.locator('[data-slot=table-container]')
+  expect(await table.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+  await registration.click()
+  await page.getByRole('tab', { name: 'Movement' }).click()
+  await page.getByRole('tabpanel').getByRole('button', { name: 'Access reports' }).click()
+  await expect(page.getByRole('dialog', { name: 'Demo access' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Facility reports' }).click()
+  await expect(page.getByRole('region', { name: 'Facility reports' })).toBeInViewport()
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
 test('mobile sample allows filtering, sorting and inspecting evidence', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/?example=1')

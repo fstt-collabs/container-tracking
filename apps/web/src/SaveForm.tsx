@@ -31,7 +31,7 @@ export function SaveForm({ title, children, submit, onSaved, reload }: {
   const [error, setError] = useState('')
   const pending = useRef<AbortController | null>(null)
   useBeforeUnload(event => {
-    if (!pending.current) return
+    if (!pending.current && !dirty) return
     event.preventDefault()
     event.returnValue = true
   })
@@ -40,6 +40,13 @@ export function SaveForm({ title, children, submit, onSaved, reload }: {
   return <form data-dirty={dirty} data-saving={busy} onChange={() => setDirty(true)} onSubmit={async event => {
     event.preventDefault()
     if (pending.current || blocked) return
+    const forms = Array.from(document.querySelectorAll('.entries form'))
+    if (forms.some(form => form !== event.currentTarget && form.matches('[data-saving=true]'))) {
+      setError('Wait for the other report to finish saving.')
+      return
+    }
+    if (forms.some(form => form !== event.currentTarget && form.matches('[data-dirty=true]')) &&
+      !window.confirm('Saving will discard the changes in your other form. Continue?')) return
     const controller = new AbortController()
     pending.current = controller
     setBusy(true)

@@ -84,7 +84,10 @@ nav a:hover, footer a:hover { color: var(--color-primary) }
 .timeline h2 svg { color: var(--color-primary); width: 22px; height: 22px }
 .count { font-size: 12px; padding: 2px 7px; border-radius: 6px; color: #53657d; background: #eff3f8; letter-spacing: 0 }
 .timeline .sort { color: #54647b; font-weight: 490; margin-right: -9px }
-.timeline [data-slot=tabs] { margin-top: 15px; border-bottom: 1px solid #e6ebf2 }
+.timeline [data-slot=tabs] { margin-top: 15px; gap: 0 }
+.timeline [data-slot=tabs-content] { border-top: 1px solid #e6ebf2; min-width: 0 }
+.timeline-access { margin-top: 16px; display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 12px; background: #f4f7fc; color: #465b77; font-size: 13px; border-radius: 9px }
+.section-links { display: none }
 .timeline [data-slot=tabs-list] { height: 42px; gap: 24px; padding: 0; max-width: 100% }
 .timeline [data-slot=tabs-trigger] { padding: 0 2px 9px; color: #637188; font-weight: 520; font-size: 13px; border: none }
 .timeline [data-slot=tabs-trigger][data-state=active] { color: #1b5ce4; font-weight: 620 }
@@ -143,9 +146,14 @@ dt,.hint,.gate > p { color: var(--color-muted-foreground) }
 .summary > div:last-of-type { font-size: 12px }
 .hint, .source, .gate > p { font-size: 13px }
 .reports, .reports article, .reports form, .entry fieldset, .custody, .entries { display: grid; gap: 14px; min-width: 0; grid-template-columns: minmax(0,1fr) }
-#reports { scroll-margin-top: 24px }
+#reports, #overview { scroll-margin-top: 24px }
 .tools { flex-wrap: wrap }
 .registry .tools > div { flex: 1; min-width: min(300px, 100%) }
+.registry th { font-size: 12px; color: #52647e; background: #f6f8fb }
+.registry td, .registry th { padding-inline: 14px }
+.registry td { padding-block: 15px }
+.registry td:first-child details { margin-top: 4px }
+.registry summary:hover { color: var(--color-primary) }
 .reports button { justify-self: start }
 .reports h3, .reports h4 { font-size: 16px; letter-spacing: -.02em }
 .reports summary, .quiet, .secondary, .trip-finder summary { color: var(--color-primary); font-weight: 530; font-size: 13px }
@@ -187,6 +195,18 @@ footer { justify-content: space-between; padding: 30px 0; color: var(--color-mut
   .topbar .wrap { height: 62px; gap: 9px }
   nav > svg,nav span { display: none }
   .stack { gap: 16px }
+  .section-links:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: -10px 0 16px }
+  .section-links [data-slot=button] { font-size: 12px }
+  .registry .tools > div { min-width: 0 }
+  .registry .tools > button { width: 36px; padding: 0 }
+  .registry .tools > button span { display: none }
+  .registry table, .registry tbody { display: block }
+  .registry thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .registry tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding-block: 16px; gap: 10px 6px; border-top: 1px solid var(--color-border); border-bottom: none }
+  .registry td { white-space: normal; padding: 0; min-width: 0; overflow-wrap: anywhere }
+  .registry td[data-label] { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 12px; gap: 10px; text-align: right }
+  .registry td[data-label]::before { content: attr(data-label); color: #53647b; font-weight: 500 }
+  .registry td[data-label] details { min-width: 0 }
   .page-heading { padding: 23px 0; flex-wrap: wrap }
   .page-actions { justify-content: flex-start }
   .subhead { font-size: 12px }

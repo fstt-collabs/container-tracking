@@ -61,7 +61,7 @@ function Overview({ trip, sample }: { trip?: Trip; sample: boolean }) {
   if (!trip) return null
   const { plan, departure, arrival } = trip
   const Mode = transport[plan.mode]
-  return <Card className="overview">
+  return <Card className="overview" id="overview">
     <div className="overview-title"><h2><Route/>Journey overview</h2>
       <Badge variant="secondary"><Mode/>{plan.mode === 'sea' ? 'Sea freight' : plan.mode === 'rail' ? 'Rail' : 'Road'}</Badge>
     </div>
@@ -163,9 +163,13 @@ export function Tracking({ container, example, refresh }: {
         {!sample && <WalletActions container={container} onFinalized={() => refresh?.()}/>}
       </div>
     </div>
+    <div className="section-links">
+      {!sample && <Button asChild variant="outline" size="sm"><a href="#reports">Facility reports<ArrowRight/></a></Button>}
+      {trip && <Button asChild variant="outline" size="sm"><a href="#overview"><Route/>Journey overview</a></Button>}
+    </div>
     <div className="workspace">
       <div className="stack">
-        <Timeline entries={entries} sample={sample}/>
+        <Timeline entries={entries} sample={sample} access={sample || journey ? 'ready' : !session ? 'restricted' : result.error ? 'error' : 'loading'}/>
         {!sample && <MovementPanel equipmentId={id} journey={journey} failure={result.error} reload={reload} retired={!!lifecycle?.retired}/>}
       </div>
       <aside className="stack">

@@ -3,12 +3,14 @@ import { ArrowDownWideNarrow, ArrowUpWideNarrow, BadgeCheck, Boxes, ChevronDown,
   Handshake, History, Link2, MapPin, PackageCheck, ShieldCheck, Ship, TrainFront, Truck, Wrench } from 'lucide-react'
 import { Card } from './components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './components/ui/collapsible'
-import { Tabs, TabsList, TabsTrigger } from './components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { Button } from './components/ui/button'
 import { Badge } from './components/ui/badge'
 import type { Entry } from './journey'
 import { displayTime } from './movement-data'
 import { GateHistory } from './ReportVersions'
+import { useDemo } from './DemoSession'
+import { Skeleton } from './components/ui/skeleton'
 
 const date = new Intl.DateTimeFormat('en-GB', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 export const transport = { sea: Ship, rail: TrainFront, road: Truck }
@@ -79,7 +81,10 @@ function TimelineRow({ row, latest, sample }: { row: Entry; latest: boolean; sam
   </Collapsible>
 }
 
-export function Timeline({ entries, sample }: { entries: Entry[]; sample: boolean }) {
+export function Timeline({ entries, sample, access }: {
+  entries: Entry[]; sample: boolean; access: 'ready' | 'restricted' | 'loading' | 'error'
+}) {
+  const { open } = useDemo()
   const [category, setCategory] = useState('All events')
   const [ascending, setAscending] = useState(false)
   const sections = useMemo(() => {
@@ -106,11 +111,21 @@ export function Timeline({ entries, sample }: { entries: Entry[]; sample: boolea
       <TabsList variant="line" aria-label="Filter timeline">
         {['All events', 'Movement', 'Custody', 'Operations'].map(c => <TabsTrigger key={c} value={c}>{c}</TabsTrigger>)}
       </TabsList>
-    </Tabs>
-    {!sections.length && <p className="py-8 hint">No {category === 'All events' ? '' : category.toLowerCase()} events to show.</p>}
+    <TabsContent value={category} key={category}>
+    {category !== 'Custody' && access === 'restricted' && <div className="timeline-access">
+      <span>Use demo access to include movements and milestones.</span>
+      <Button size="sm" variant="outline" onClick={open}>Access reports</Button>
+    </div>}
+    {category !== 'Custody' && access === 'loading' && <Skeleton className="mt-4 h-14" aria-label="Loading reports"/>}
+    {category !== 'Custody' && access === 'error' && <p className="timeline-access">Reports unavailable.
+      <Button asChild size="sm" variant="outline"><a href="#reports">Review error</a></Button></p>}
+    {!sections.length && (access === 'ready' || category === 'Custody') &&
+      <p className="py-8 hint">{category === 'All events' ? 'No events yet.' : `No ${category.toLowerCase()} events yet.`}</p>}
     {sections.map(({ day, rows }) => <section className="day" key={day}>
       <h3>{day}{day !== 'Finalized blocks' && <span>UTC</span>}</h3>
       {rows.map(row => <TimelineRow key={row.id} row={row} latest={!!row.time && row === entries[0]} sample={sample}/>)}
     </section>)}
+    </TabsContent>
+    </Tabs>
   </Card>
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ArrowRight, RefreshCw } from 'lucide-react'
+import { ArrowRight, Container, RefreshCw } from 'lucide-react'
 import { containerNumber } from './movement-data'
 import { ContainerSearch } from './ContainerSearch'
 import { WalletActions } from './WalletActions'
@@ -45,22 +45,33 @@ export function Containers() {
     </div>
     <Card className="registry">
       <div className="tools"><ContainerSearch/>
-        <Button variant="outline" onClick={() => setRefresh(n => n + 1)}><RefreshCw/>Refresh registrations</Button>
+        <Button variant="outline" aria-label="Refresh registrations" onClick={() => setRefresh(n => n + 1)}>
+          <RefreshCw className={!index && !message ? 'motion-safe:animate-spin' : ''}/><span>Refresh registrations</span>
+        </Button>
       </div>
       {!index && !message && <Skeleton className="h-32"/>}
       {message && <p role="status">{message}</p>}
-      {index && <><p className="hint">{index.containers.length} containers · Finalized through block #{index.finalizedHeight}</p>
+      {index && <><p className="hint">{index.containers.length} {index.containers.length === 1 ? 'container' : 'containers'} · Finalized through block #{index.finalizedHeight}</p>
         {!!index.containers.length && <Table>
           <TableHeader><TableRow>{['Container', 'Status', 'Owner', 'Custodian', 'Block', 'Transaction'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{index.containers.map(c => <TableRow key={c.equipmentId}>
-            <TableCell><Link className="font-semibold text-primary" to={`/containers/${c.equipmentId}`}>
+            <TableCell><Link className="font-semibold text-primary hover:underline" to={`/containers/${c.equipmentId}`}>
               {containerNumber(c.equipmentId) ?? 'View equipment'} →</Link><Reference value={c.equipmentId}/></TableCell>
-            <TableCell><Badge variant="secondary">{c.lifecycle?.retired ? 'Retired' : c.lifecycle?.held ? 'On hold' : 'Active'}</Badge></TableCell>
-            <TableCell><Reference value={c.owner}/></TableCell><TableCell><Reference value={c.custodian}/></TableCell>
-            <TableCell>#{c.blockNumber}</TableCell><TableCell><Reference value={c.transactionHash}/></TableCell>
+            <TableCell><Badge variant="secondary" className={c.lifecycle?.retired ? '' : c.lifecycle?.held
+              ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'}>
+              {c.lifecycle?.retired ? 'Retired' : c.lifecycle?.held ? 'On hold' : 'Active'}</Badge></TableCell>
+            <TableCell data-label="Owner"><Reference value={c.owner}/></TableCell>
+            <TableCell data-label="Custodian"><Reference value={c.custodian}/></TableCell>
+            <TableCell data-label="Block">#{c.blockNumber}</TableCell>
+            <TableCell data-label="Transaction"><Reference value={c.transactionHash}/></TableCell>
           </TableRow>)}</TableBody>
         </Table>}</>}
-      {!index?.containers.length && <Button asChild variant="outline" className="self-start"><Link to="/?example=1">Explore sample journey <ArrowRight/></Link></Button>}
+      {index?.containers.length === 0 && <div className="grid justify-items-center gap-2 py-6 text-center">
+        <Container className="size-9 text-primary" strokeWidth={1.5}/>
+        <h2>No containers registered yet</h2>
+        <p className="hint">Register your first container using the registrar’s wallet.</p>
+      </div>}
+      {(message || index?.containers.length === 0) && <Button asChild variant="outline" className="self-center"><Link to="/?example=1">Explore sample journey <ArrowRight/></Link></Button>}
     </Card>
   </>
 }
