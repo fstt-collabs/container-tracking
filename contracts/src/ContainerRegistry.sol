@@ -14,10 +14,23 @@ contract ContainerRegistry {
     error ContainerNotRegistered();
     error InvalidCustodian();
     error NoPendingTransfer();
+    error InactiveContainer();
+    error PickupBlocked();
+    error InvalidLifecycleChange();
+
+    struct Lifecycle {
+        address pickupParty;
+        bool held;
+        bool retired;
+    }
 
     address public immutable REGISTRAR;
 
     mapping(bytes32 => Container) public containers;
+    mapping(bytes32 => Lifecycle) public lifecycle;
+
+    enum Action { PickupAuthorized, HoldPlaced, HoldCleared, OwnershipTransferred, Retired }
+    event LifecycleChanged(bytes32 indexed equipmentId, Action indexed action, address indexed party);
 
     event ContainerRegistered(
         bytes32 indexed equipmentId,
@@ -78,6 +91,7 @@ contract ContainerRegistry {
         if (container.owner == address(0)) {
             revert ContainerNotRegistered();
         }
+        if (lifecycle[equipmentId].retired) revert InactiveContainer();
 
         if (msg.sender != container.custodian) {
             revert Unauthorized();
@@ -108,6 +122,8 @@ contract ContainerRegistry {
         if (container.owner == address(0)) {
             revert ContainerNotRegistered();
         }
+        Lifecycle storage state = lifecycle[equipmentId];
+        if (state.retired) revert InactiveContainer();
 
         address incomingCustodian = container.pendingCustodian;
 
@@ -118,17 +134,57 @@ contract ContainerRegistry {
         if (msg.sender != incomingCustodian) {
             revert Unauthorized();
         }
+        if (state.held || (state.pickupParty != address(0) && state.pickupParty != msg.sender)) {
+            revert PickupBlocked();
+        }
 
         address outgoingCustodian = container.custodian;
 
         // Transfer custody without changing ownership.
         container.custodian = incomingCustodian;
         container.pendingCustodian = address(0);
+        state.pickupParty = address(0);
 
         emit CustodyTransferAccepted(
             equipmentId,
             outgoingCustodian,
             incomingCustodian
         );
+    }
+
+    function configurePickup(bytes32 equipmentId, address pickupParty) external {
+        Lifecycle storage state = ownedLifecycle(equipmentId);
+        state.pickupParty = pickupParty;
+        emit LifecycleChanged(equipmentId, Action.PickupAuthorized, pickupParty);
+    }
+
+    function setHold(bytes32 equipmentId, bool held) external {
+        Lifecycle storage state = ownedLifecycle(equipmentId);
+        if (state.held == held) revert InvalidLifecycleChange();
+        state.held = held;
+        emit LifecycleChanged(equipmentId, held ? Action.HoldPlaced : Action.HoldCleared, msg.sender);
+    }
+
+    function transferOwnership(bytes32 equipmentId, address newOwner) external {
+        ownedLifecycle(equipmentId);
+        if (newOwner == address(0) || newOwner == msg.sender) revert InvalidLifecycleChange();
+        containers[equipmentId].owner = newOwner;
+        emit LifecycleChanged(equipmentId, Action.OwnershipTransferred, newOwner);
+    }
+
+    function retire(bytes32 equipmentId) external {
+        Lifecycle storage state = ownedLifecycle(equipmentId);
+        state.retired = true;
+        state.pickupParty = address(0);
+        containers[equipmentId].pendingCustodian = address(0);
+        emit LifecycleChanged(equipmentId, Action.Retired, msg.sender);
+    }
+
+    function ownedLifecycle(bytes32 equipmentId) private view returns (Lifecycle storage state) {
+        address owner = containers[equipmentId].owner;
+        if (owner == address(0)) revert ContainerNotRegistered();
+        if (msg.sender != owner) revert Unauthorized();
+        state = lifecycle[equipmentId];
+        if (state.retired) revert InactiveContainer();
     }
 }

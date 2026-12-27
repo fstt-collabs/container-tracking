@@ -2,6 +2,46 @@ package consensus
 
 import "testing"
 
+func TestCertificateReplayRestoresMembershipAndRejectsDuplicateVotes(t *testing.T) {
+	seeds := []string{"north", "south", "west"}
+	genesis := Block{Hash: "genesis"}
+	live, err := New(seeds, genesis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := Block{Height: 1, Hash: "first", Parent: genesis.Hash}
+	if ok, err := live.Round(first, "north", &Change{Port: "east"}); !ok || err != nil {
+		t.Fatalf("finalize membership change: %v, %v", ok, err)
+	}
+	firstCertificate := live.Certificate()
+	second := Block{Height: 2, Hash: "second", Parent: first.Hash}
+	if ok, err := live.Round(second, "east", nil); !ok || err != nil {
+		t.Fatalf("finalize with new membership: %v, %v", ok, err)
+	}
+	restored, err := New(seeds, genesis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := restored.Replay(*firstCertificate); err != nil {
+		t.Fatal(err)
+	}
+	if err := restored.Replay(*live.Certificate()); err != nil {
+		t.Fatal(err)
+	}
+	if restored.Finalized() != second || len(restored.OnlinePorts()) != 4 {
+		t.Fatalf("wrong restored tip or membership: %v, %v", restored.Finalized(), restored.Ports())
+	}
+	corrupt := *firstCertificate
+	corrupt.Voters[1] = corrupt.Voters[0]
+	fresh, err := New(seeds, genesis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fresh.Replay(corrupt); err == nil || fresh.Finalized() != genesis {
+		t.Fatal("duplicate vote advanced finality")
+	}
+}
+
 func TestFinalityRequiresQuorumAtOneValidator(t *testing.T) {
 	s, err := New([]string{"a", "b", "c"}, Block{Hash: "genesis"})
 	if err != nil {

@@ -28,11 +28,13 @@ The API's normal round driver delivers proposals and votes immediately to online
 
 Round changes assume synchronized state inside the Go process: the simulator knows whether the old round already finalized before it accepts a timeout. This is not a network-level view-change protocol. Independent nodes would need authenticated messages and a way to reconcile what each node observed before changing rounds.
 
-The API keeps simulation state in memory. An API restart or a detected Anvil history reset starts again from the seed set. Set `CONSENSUS_SEED_PORTS` in the API environment to override the default `north-port,south-port,west-port`. No UI or database migration is needed.
+PostgreSQL keeps a certificate for each finalized block, keyed by genesis hash and height. The API replays those certificates on startup to restore finality and membership. Availability, in-flight votes, and unfinished rounds reset on restart. If Anvil rolls back a previously finalized block, the API discards certificates after the last matching block and rebuilds the contract projection. A change of genesis starts a separate journal. Keep the original seed set for an existing journal. The default is `north-port,south-port,west-port`; set `CONSENSUS_SEED_PORTS` in the API environment to override it for a new chain.
+
+`GET /api/chain/verification` replays the stored certificates, checks their heights, parent links, quorum and membership, and compares each certified header with Anvil. Registry logs are accepted only for their certified block hash. The simulator trusts Anvil to execute the EVM and supply block headers and logs; it does not re-execute transactions or produce Ethereum finality proofs.
 
 ## Run the simulator
 
-With the local stack running, use the existing loopback Vite proxy:
+The worker polls Anvil and delivers votes from online validators by default. If you want to manually step through rounds or propose a membership change, set `CONSENSUS_MODE=manual` in the host `.env` and run `docker compose up -d --wait api` first. Then use the loopback Vite proxy:
 
 ```sh
 curl -fsS http://localhost:5173/api/finality

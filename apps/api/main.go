@@ -5,9 +5,12 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
+	"container-tracking/api/internal/consensus"
 	"container-tracking/api/internal/httpapi"
 	"container-tracking/api/internal/movement"
 	"container-tracking/api/internal/registration"
@@ -16,6 +19,8 @@ import (
 )
 
 func main() {
+	lifetime, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	rpcURL := os.Getenv("CHAIN_RPC_URL")
 	if rpcURL == "" {
 		log.Fatal("CHAIN_RPC_URL is required")
@@ -39,6 +44,12 @@ func main() {
 		ports[i] = strings.TrimSpace(port)
 	}
 	registry := strings.ToLower(strings.TrimSpace(os.Getenv("CONTAINER_REGISTRY_ADDRESS")))
+	ctx, cancel := context.WithTimeout(lifetime, 10*time.Second)
+	journal, err := consensus.OpenJournal(ctx, db)
+	cancel()
+	if err != nil {
+		log.Fatalf("initialize finality journal: %v", err)
+	}
 	var pilot *httpapi.Pilot
 	if os.Getenv("MOVEMENT_DEMO") == "true" {
 		identities, err := httpapi.DemoIdentities(os.Getenv)
@@ -54,12 +65,21 @@ func main() {
 		pilot = &httpapi.Pilot{Store: store, Identities: identities}
 	}
 	server := &http.Server{
-		Addr:              ":8080",
-		Handler:           httpapi.NewRouter(client, rpcURL, ports, db.Ping, registry, registration.NewIndex(db), pilot),
+		Addr: ":8080",
+		Handler: httpapi.NewRouter(client, rpcURL, ports, db.Ping, registry, registration.NewIndex(db), pilot,
+			&httpapi.ChainWorker{Context: lifetime, Journal: journal, Automatic: os.Getenv("CONSENSUS_MODE") != "manual"}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	go func() {
+		<-lifetime.Done()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = server.Shutdown(ctx)
+	}()
 	log.Printf("API listening on %s", server.Addr)
 	err = server.ListenAndServe()
 	db.Close()
-	log.Fatal(err)
+	if err != http.ErrServerClosed {
+		log.Fatal(err)
+	}
 }

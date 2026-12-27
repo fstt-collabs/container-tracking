@@ -7,7 +7,7 @@ For a disposable environment that runs the walkthrough automatically, see [Verif
 ## Before opening the page
 
 1. Follow the [README](../README.md#register-a-container) to set up the stack, deploy the registry and finalize a container. This example uses MSCU1234567. A registration must appear at /containers before it can be found by number.
-2. Follow the [demo setup](movement-api.md#run-the-local-demo). Set MOVEMENT_DEMO=true and configure five distinct tokens in the ignored host .env file. Apply the changes with `docker compose up -d --wait api`. If the API restarts, advance finality back through the registration receipt block as described in the README.
+2. Follow the [demo setup](movement-api.md#run-the-local-demo). Set MOVEMENT_DEMO=true and configure five distinct tokens in the ignored host .env file. Apply the changes with `docker compose up -d --wait api`. Check `/api/finality` to confirm registration is finalized.
 3. Open [the registration list](http://localhost:5173/containers). Use the configured Vite port if different. If Docker Desktop misses file changes, run `docker compose restart web` and wait for the dev server.
 4. Choose **Demo access**, select a role and paste only that role's local token value. The selector controls which actions appear. The server authorizes each request using the token. Access is held in memory for the current tab. Switching roles, signing out or reloading clears the previous credential. Do not include tokens in screenshots or recordings.
 

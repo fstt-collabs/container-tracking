@@ -16,7 +16,12 @@ func TestDemoCredentials(t *testing.T) {
 			t.Fatal("accepted invalid demo configuration")
 		}
 	}
-	ids, err := DemoIdentities(func(key string) string { return key })
+	ids, err := DemoIdentities(func(key string) string {
+		if key == "DEMO_SEAPORT_TOKEN" {
+			return ""
+		}
+		return key
+	})
 	if err != nil || len(ids) != 5 {
 		t.Fatal("expected five identities", err)
 	}

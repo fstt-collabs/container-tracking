@@ -15,6 +15,7 @@ export function demoStack(signal) {
     RPC_PORT: '0',
     CONTAINER_REGISTRY_ADDRESS: '',
     MOVEMENT_DEMO: 'true',
+    CONSENSUS_MODE: 'manual',
   }
   for (const role of ['OPS', 'DISPATCH', 'DEPOT', 'TERMINAL', 'SUPERVISOR']) {
     env['DEMO_' + role + '_TOKEN'] = randomUUID()

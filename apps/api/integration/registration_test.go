@@ -137,6 +137,7 @@ func TestRegistrationProjection(t *testing.T) {
 			registeredTopic := "0x1373f766daa8c6be8a921fed59479374b2bb43ef2bf348d18eccf8b2350afc8a"
 			proposedTopic := "0xe956e5026423c7bbb0d1ee11a719bec3d8f55cf02707258376a5b91de51df1ab"
 			acceptedTopic := "0x393edab35d9add7927ed83027d20df9dcd1b42e871f958fe1474f043bda8ae8d"
+			lifecycleTopic := "0xcd6b1deb1f4a005545566065e6def4371cc5828fb93a9c4f1e51014277efac2a"
 
 			if filter.Address != address ||
 				filter.FromBlock != "0x0" ||
@@ -149,7 +150,7 @@ func TestRegistrationProjection(t *testing.T) {
 
 			if topic != registeredTopic &&
 				topic != proposedTopic &&
-				topic != acceptedTopic {
+				topic != acceptedTopic && topic != lifecycleTopic {
 				http.Error(w, "unknown event topic", http.StatusBadRequest)
 				return
 			}
@@ -248,6 +249,7 @@ func TestRegistrationProjection(t *testing.T) {
 		address,
 		registration.NewIndex(db),
 		&httpapi.Pilot{Store: store, Identities: ids},
+		nil,
 	)
 
 	call := func(method, path, body string) *httptest.ResponseRecorder {

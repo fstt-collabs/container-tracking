@@ -41,14 +41,15 @@ func (s *Store) Correct(ctx context.Context, actor Actor, active map[string]stri
 }
 
 func (a Actor) canReport(kind, origin, destination string) bool {
-	if a.Role != "reporter" {
+	if a.Role != "reporter" || facilityOrganizations[a.Facility] == "" ||
+		facilityOrganizations[a.Facility] != a.Organization {
 		return false
 	}
 	switch kind {
 	case "gate_out":
-		return a.Facility == origin && a.Organization == depotOrg
+		return a.Facility == origin
 	case "gate_in":
-		return a.Facility == destination && a.Organization == terminalOrg
+		return a.Facility == destination
 	}
 	return false
 }

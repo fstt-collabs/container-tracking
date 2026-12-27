@@ -25,12 +25,20 @@ type Facility struct {
 
 var depot = Facility{"north-depot", "North Depot"}
 var terminal = Facility{"rail-terminal", "Rail Terminal"}
+var seaport = Facility{"sea-terminal", "Sea Terminal"}
+
+var facilities = map[string]Facility{
+	depot.ID: depot, terminal.ID: terminal, seaport.ID: seaport,
+}
 
 type Plan struct {
 	EquipmentID       string  `json:"equipmentId"`
 	OriginID          string  `json:"originId"`
 	DestinationID     string  `json:"destinationId"`
 	DispatchReference *string `json:"dispatchReference"`
+	Mode              string  `json:"mode"`
+	TripReference     *string `json:"tripReference"`
+	LoadState         string  `json:"loadState"`
 }
 
 type Movement struct {
@@ -43,6 +51,8 @@ type Movement struct {
 	Origin            Facility  `json:"origin"`
 	Destination       Facility  `json:"destination"`
 	DispatchReference *string   `json:"dispatchReference"`
+	TripReference     *string   `json:"tripReference,omitempty"`
+	LoadState         string    `json:"loadState,omitempty"`
 	Status            string    `json:"status"`
 	Latest            *string   `json:"latestReportId"`
 	GateOut           *string   `json:"effectiveGateOutId"`

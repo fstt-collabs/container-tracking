@@ -4,10 +4,17 @@ import (
 	"context"
 	"net/http"
 
+	"container-tracking/api/internal/consensus"
 	"container-tracking/api/internal/registration"
 )
 
-func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(context.Context) error, registry string, index *registration.Index, pilot *Pilot) *http.ServeMux {
+type ChainWorker struct {
+	Context   context.Context
+	Journal   *consensus.Journal
+	Automatic bool
+}
+
+func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(context.Context) error, registry string, index *registration.Index, pilot *Pilot, worker *ChainWorker) *http.ServeMux {
 	router := http.NewServeMux()
 	finality := &finalityAPI{client: client, rpcURL: rpcURL, seeds: seeds}
 	router.HandleFunc("GET /api/finality", finality.handle)
@@ -17,6 +24,12 @@ func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(c
 	router.HandleFunc("GET /api/health", healthHandler(client, rpcURL, pingDB))
 	router.HandleFunc("GET /api/containers", finality.registrations(registry, index))
 	router.HandleFunc("GET /api/containers/{equipmentId}", finality.containerDetail(registry, index))
+	router.HandleFunc("POST /api/containers/{equipmentId}/transaction", prepareTransaction(registry))
+	if worker != nil {
+		finality.journal = worker.Journal
+		router.HandleFunc("GET /api/chain/verification", finality.verify)
+		go finality.run(worker.Context, registry, index, worker.Automatic)
+	}
 	if pilot != nil {
 		pilot.routes(router, finality, registry, index)
 	}

@@ -15,7 +15,7 @@ Open [localhost:5173](http://localhost:5173). The app should show `Connected to 
 
 Copy `.env.example` to `.env` only if you need to change a port or match your Linux user's UID and GID. Set `HOST_UID` and `HOST_GID` to the output of `id -u` and `id -g` before the first start if they differ from the defaults.
 
-Go and Vite reload source edits. If the npm manifest or lockfile changes, restart `web` so it reinstalls dependencies. Anvil state is disposable and resets when the node restarts. Its funded accounts are for local development only.
+Go and Vite reload source edits. If the npm manifest or lockfile changes, restart `web` so it reinstalls dependencies. Anvil saves the development chain in the `chain-state` volume. Its funded accounts are for local development only.
 
 PostgreSQL 19 uses the `postgres-19-data` volume, which survives `just down`. Older PostgreSQL 18 data stays in its original `postgres-data` volume. Use a logical backup and restore to move any data you need from the old volume.
 
@@ -63,14 +63,13 @@ The Compose recipes, such as `just up` and `just check`, run on the host.
      'register(bytes32,address,address)' "$equipment_id" "$owner" "$custodian"
    ```
 
-4. From the host, submit one round per Anvil block until `finalized.height` reaches the registration receipt's block number:
+4. Check that `finalized.height` reaches the registration receipt's block number. The simulator votes automatically by default:
 
    ```sh
-   curl -fsS http://localhost:5173/api/finality/round \
-     -H 'Content-Type: application/json' -d '{"proposer":"north-port"}'
+   curl -fsS http://localhost:5173/api/finality
    ```
 
-5. Click **Refresh registrations** in the web app. `/api/containers` rebuilds the configured registry's PostgreSQL projection through the current finalized block and returns the indexed registrations. This local implementation rebuilds on read so a simulator or Anvil reset drops rows that are no longer finalized.
+5. Click **Refresh registrations** in the web app. `/api/containers` serves the configured registry's PostgreSQL projection through the current finalized block.
 
 ## Read one container
 
@@ -88,9 +87,9 @@ The Compose recipes, such as `just up` and `just check`, run on the host.
 }
 ```
 
-To inspect custody changes, submit a proposal from the current custodian and an acceptance from the pending recipient using the contract's `proposeCustodyTransfer(bytes32,address)` and `acceptCustodyTransfer(bytes32)` functions. Advance `/api/finality/round` through each transaction block, then request the equipment ID returned by `/api/containers`. The detail response shows a finalized proposal as `pendingRecipient` while the current custodian remains unchanged; after acceptance is finalized, the custodian changes and both events appear in history.
+To inspect custody changes, submit a proposal from the current custodian and an acceptance from the pending recipient using the contract's `proposeCustodyTransfer(bytes32,address)` and `acceptCustodyTransfer(bytes32)` functions. The detail response shows a finalized proposal as `pendingRecipient`; after acceptance is finalized, it shows the new custodian and both events.
 
-See [Local consensus and contract execution](docs/consensus.md) for simulator commands and how they affect the finalized view.
+See the [Backend API](docs/backend-api.md) for wallet transaction preparation and operational records, and [Local consensus and contract execution](docs/consensus.md) for simulator controls and verification.
 
 ## Check and stop
 

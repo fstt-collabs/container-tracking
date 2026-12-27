@@ -6,7 +6,7 @@ import (
 )
 
 func TestPilotRoutesAreOptIn(t *testing.T) {
-	router := NewRouter(nil, "", nil, nil, "", nil, nil)
+	router := NewRouter(nil, "", nil, nil, "", nil, nil, nil)
 	for _, route := range []struct{ method, path string }{
 		{"GET", "/api/containers/abc/movements"},
 		{"POST", "/api/movements"},
