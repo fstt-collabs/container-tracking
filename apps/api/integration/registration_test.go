@@ -248,6 +248,7 @@ func TestRegistrationProjection(t *testing.T) {
 		address,
 		registration.NewIndex(db),
 		&httpapi.Pilot{Store: store, Identities: ids},
+		nil,
 	)
 
 	call := func(method, path, body string) *httptest.ResponseRecorder {

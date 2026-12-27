@@ -2,7 +2,7 @@
 
 Use the local Compose stack and the steps in [Register a container](../README.md#register-a-container) to deploy the registry, configure the API, and submit a registration. Start with a fresh equipment ID and use distinct funded Anvil accounts for the registrar, current custodian, and incoming recipient.
 
-After each transaction, note the receipt's block number. To advance finality, run this command from the host once per block until `finalized.height` reaches the receipt block:
+Set `CONSENSUS_MODE=manual` in `.env` and recreate the API before stepping through the rounds. After each transaction, note the receipt's block number and run this command from the host once per block until `finalized.height` reaches the receipt block:
 
 ```sh
 curl -fsS http://localhost:5173/api/finality/round \

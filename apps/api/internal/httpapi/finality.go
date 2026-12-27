@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"strconv"
@@ -13,14 +14,20 @@ import (
 	"sync"
 
 	"container-tracking/api/internal/consensus"
+	"container-tracking/api/internal/registration"
 )
 
 type finalityAPI struct {
-	mu     sync.Mutex
-	client *http.Client
-	rpcURL string
-	seeds  []string
-	sim    *consensus.Simulator
+	mu         sync.Mutex
+	client     *http.Client
+	rpcURL     string
+	seeds      []string
+	sim        *consensus.Simulator
+	journal    *consensus.Journal
+	genesis    consensus.Block
+	hashes     map[uint64]string
+	projected  consensus.Block
+	containers []registration.Container
 }
 
 func (a *finalityAPI) block(ctx context.Context, height string) (*consensus.Block, error) {
@@ -61,10 +68,11 @@ func (a *finalityAPI) block(ctx context.Context, height string) (*consensus.Bloc
 		return nil, nil
 	}
 	number, err := strconv.ParseUint(strings.TrimPrefix(reply.Result.Number, "0x"), 16, 64)
-	if err != nil || reply.Result.Hash == "" {
+	if err != nil || fmt.Sprintf("0x%x", number) != height || reply.Result.Hash == "" ||
+		(a.journal != nil && (!isHexWord(reply.Result.Hash, 32) || !isHexWord(reply.Result.ParentHash, 32))) {
 		return nil, errors.New("invalid block returned by Anvil")
 	}
-	return &consensus.Block{Height: number, Hash: reply.Result.Hash, Parent: reply.Result.ParentHash}, nil
+	return &consensus.Block{Height: number, Hash: strings.ToLower(reply.Result.Hash), Parent: strings.ToLower(reply.Result.ParentHash)}, nil
 }
 
 func (a *finalityAPI) sync(ctx context.Context) error {
@@ -74,7 +82,7 @@ func (a *finalityAPI) sync(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if block != nil && block.Hash == last.Hash {
+		if block != nil && *block == last {
 			return nil
 		}
 	}
@@ -84,6 +92,10 @@ func (a *finalityAPI) sync(ctx context.Context) error {
 	}
 	if genesis == nil {
 		return errors.New("Anvil genesis block unavailable")
+	}
+	a.sim = nil
+	if a.journal != nil {
+		return a.restore(ctx, *genesis)
 	}
 	a.sim, err = consensus.New(a.seeds, *genesis)
 	return err
@@ -109,23 +121,17 @@ func (a *finalityAPI) handle(w http.ResponseWriter, r *http.Request) {
 		if !decodeFinalityInput(w, r, &input) {
 			return
 		}
-		next, err := a.block(r.Context(), fmt.Sprintf("0x%x", a.sim.Finalized().Height+1))
+		result, err := a.runRound(r.Context(), input.Proposer, input.Change)
 		if err != nil {
-			finalityError(w, http.StatusServiceUnavailable, err)
+			status := http.StatusServiceUnavailable
+			var invalid invalidRound
+			if errors.As(err, &invalid) {
+				status = http.StatusBadRequest
+			}
+			finalityError(w, status, err)
 			return
 		}
-		outcome = "no_candidate"
-		if next != nil {
-			finalized, err := a.sim.Round(*next, input.Proposer, input.Change)
-			if err != nil {
-				finalityError(w, http.StatusBadRequest, err)
-				return
-			}
-			outcome = "no_quorum"
-			if finalized {
-				outcome = "finalized"
-			}
-		}
+		outcome = result
 	case "/api/finality/advance-round":
 		var input struct {
 			Height uint64
@@ -186,6 +192,10 @@ func decodeFinalityInput(w http.ResponseWriter, r *http.Request, dest any) bool 
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(dest); err != nil {
 		finalityError(w, http.StatusBadRequest, err)
+		return false
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		finalityError(w, http.StatusBadRequest, errors.New("expected one JSON value"))
 		return false
 	}
 	return true

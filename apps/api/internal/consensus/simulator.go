@@ -88,6 +88,43 @@ func (s *Simulator) CurrentRound() uint64 { return s.round }
 
 func (s *Simulator) Quorum() int { return len(s.ports)*2/3 + 1 }
 
+func (s *Simulator) OnlinePorts() []string {
+	ports := s.Ports()
+	return slices.DeleteFunc(ports, func(port string) bool { return !s.ports[port].online })
+}
+
+// Replay checks a stored simulated certificate against the preceding decision
+// and membership. Availability and undelivered votes are not durable.
+func (s *Simulator) Replay(c Certificate) error {
+	if c.Quorum != s.Quorum() || len(c.Voters) != c.Quorum ||
+		!slices.Equal(c.Validators, s.Ports()) || s.ports[c.Observer] == nil {
+		return errors.New("invalid certificate quorum or observer")
+	}
+	seen := make(map[string]bool)
+	for _, port := range c.Voters {
+		if seen[port] || s.ports[port] == nil {
+			return errors.New("invalid certificate voter")
+		}
+		seen[port] = true
+	}
+	s.round = c.Proposal.Round
+	if err := s.Propose(c.Observer, c.Proposal); err != nil {
+		return err
+	}
+	for _, port := range c.Voters {
+		if err := s.DeliverProposal(port, c.Proposal); err != nil {
+			return err
+		}
+		if err := s.CastVote(port, c.Proposal); err != nil {
+			return err
+		}
+		if _, err := s.DeliverVote(port, c.Observer, c.Proposal); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Simulator) SetOnline(port string, online bool) error {
 	node := s.ports[port]
 	if node == nil {

@@ -14,7 +14,11 @@ services:
   chain:
     image: *foundry-image
     entrypoint: ["anvil"]
-    command: ["--host", "0.0.0.0", "--chain-id", "31337"]
+    # Anvil reconstructs block zero on startup; its timestamp must stay stable.
+    command: ["--host", "0.0.0.0", "--chain-id", "31337", "--timestamp", "1700000000",
+              "--state", "/home/foundry/state.json", "--state-interval", "5", "--quiet"]
+    volumes:
+      - chain-state:/home/foundry
     ports:
       - "127.0.0.1:${RPC_PORT:-8545}:8545"
     healthcheck:
@@ -53,6 +57,8 @@ services:
       CHAIN_RPC_URL: http://chain:8545
       DATABASE_URL: *database-url
       CONTAINER_REGISTRY_ADDRESS: ${CONTAINER_REGISTRY_ADDRESS:-}
+      CONSENSUS_MODE: ${CONSENSUS_MODE:-auto}
+      CONSENSUS_SEED_PORTS: ${CONSENSUS_SEED_PORTS:-}
       MOVEMENT_DEMO: ${MOVEMENT_DEMO:-false}
       DEMO_DISPATCH_TOKEN: ${DEMO_DISPATCH_TOKEN:-}
       DEMO_DEPOT_TOKEN: ${DEMO_DEPOT_TOKEN:-}
@@ -118,6 +124,7 @@ services:
       - solc-cache:/home/dev/.svm
 
 volumes:
+  chain-state:
   postgres-19-data:
   node-modules:
   npm-cache:

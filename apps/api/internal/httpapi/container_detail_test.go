@@ -39,7 +39,7 @@ func TestContainerDetailRejectsInvalidRegistry(t *testing.T) {
 
 func TestContainerDetailRouteOnlyAcceptsGET(t *testing.T) {
 	registry := "0x" + strings.Repeat("ab", 20)
-	router := NewRouter(nil, "", nil, nil, registry, nil, nil)
+	router := NewRouter(nil, "", nil, nil, registry, nil, nil, nil)
 	req := httptest.NewRequest(http.MethodPost, "/api/containers/0x"+strings.Repeat("cd", 32), nil)
 	res := httptest.NewRecorder()
 	router.ServeHTTP(res, req)

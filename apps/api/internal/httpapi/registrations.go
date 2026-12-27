@@ -31,6 +31,7 @@ type registrationLog struct {
 	Topics          []string `json:"topics"`
 	Data            string   `json:"data"`
 	BlockNumber     string   `json:"blockNumber"`
+	BlockHash       string   `json:"blockHash"`
 	LogIndex        string   `json:"logIndex"`
 	TransactionHash string   `json:"transactionHash"`
 	Removed         bool     `json:"removed"`
@@ -209,6 +210,9 @@ func (a *finalityAPI) registrationLogs(
 		block, err := parseLogPosition(entry.BlockNumber)
 		if err != nil || uint64(block) > height {
 			return nil, nil, errors.New("event is outside the finalized range")
+		}
+		if a.journal != nil && !strings.EqualFold(a.hashes[uint64(block)], entry.BlockHash) {
+			return nil, nil, errors.New("event block hash does not match certified chain")
 		}
 
 		logIndex, err := parseLogPosition(entry.LogIndex)
@@ -393,18 +397,24 @@ func (a *finalityAPI) refreshRegistrations(ctx context.Context, address string, 
 		return 0, nil, err
 	}
 	finalized := a.sim.Finalized()
+	if a.journal != nil && a.projected == finalized {
+		return finalized.Height, a.containers, nil
+	}
 	containers, events, err := a.registrationLogs(ctx, address, finalized.Height)
 	if err != nil {
 		return 0, nil, err
 	}
 	block, err := a.block(ctx, fmt.Sprintf("0x%x", finalized.Height))
-	if err != nil || block == nil || block.Hash != finalized.Hash {
+	if err != nil || block == nil || *block != finalized {
 		return 0, nil, errors.New("could not confirm finalized block; retry")
 	}
 	indexed, err := index.ReplaceProjection(ctx, address, containers, events)
 	if err != nil {
 		log.Printf("index custody projection: %v", err)
 		return 0, nil, errors.New("custody projection unavailable")
+	}
+	if a.journal != nil {
+		a.projected, a.containers = finalized, indexed
 	}
 	return finalized.Height, indexed, nil
 }
