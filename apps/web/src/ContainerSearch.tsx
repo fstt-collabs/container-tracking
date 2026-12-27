@@ -1,64 +1,97 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
+import { ArrowRight, Container, Search } from 'lucide-react'
+import { Button } from './components/ui/button'
+import { InputGroup, InputGroupAddon, InputGroupInput } from './components/ui/input-group'
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './components/ui/command'
 import { useDemo } from './DemoSession'
 import { search } from './movement-api'
+import { containerNumber, validEquipment } from './movement-data'
+
+export function QuickSearch({ close }: { close: () => void }) {
+  const navigate = useNavigate()
+  const [ids, setIds] = useState<string[]>()
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/containers', { signal: controller.signal })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(data => {
+        const keys = data.containers.map((c: { equipmentId: string }) => c.equipmentId)
+        if (!controller.signal.aborted) setIds(keys.filter(validEquipment))
+      })
+      .catch(() => { if (!controller.signal.aborted) setError(true) })
+    return () => controller.abort()
+  }, [])
+  function go(path: string) {
+    close()
+    void navigate(path)
+  }
+  return <CommandDialog open onOpenChange={open => !open && close()} title="Find a container"
+    description="Search by container number or equipment ID" className="palette">
+    <CommandInput placeholder="Search by number or equipment ID…" className="pr-8"/>
+    <CommandList>
+      {error ? <p className="hint p-4">The registry is unavailable.</p>
+        : !ids ? <p className="hint p-4">Loading registrations…</p>
+        : !ids.length ? <p className="hint p-4">No finalized registrations yet.</p>
+        : <><CommandEmpty>No matching containers.</CommandEmpty>
+          <CommandGroup heading="Containers">
+            {ids.map(id => <CommandItem key={id} value={id} keywords={[containerNumber(id) ?? '']}
+              onSelect={() => go('/containers/' + id)}>
+              <Container/><span className="font-medium">{containerNumber(id) ?? 'Container'}</span>
+              <code className="ml-auto text-muted-foreground">{id.slice(0, 8)}…{id.slice(-4)}</code>
+            </CommandItem>)}
+          </CommandGroup></>}
+    </CommandList>
+    <Button variant="ghost" className="justify-between border-t rounded-none" onClick={() => go('/containers')}>View registry<ArrowRight/></Button>
+  </CommandDialog>
+}
 
 export function ContainerSearch() {
-  const { session, open } = useDemo()
+  const { session } = useDemo()
   const navigate = useNavigate()
-  const [number, setNumber] = useState('')
   const [status, setStatus] = useState({ loading: false, error: '' })
   const active = useRef<AbortController | null>(null)
   useEffect(() => {
     setStatus({ loading: false, error: '' })
     return () => active.current?.abort()
   }, [session])
-
-  return <section className="hero" aria-labelledby="search-heading">
-    <div>
-      <span className="eyebrow">Container registry</span>
-      <h2 id="search-heading">Find a container</h2>
-      <form className="search" onSubmit={async event => {
-        event.preventDefault()
-        if (!session) return open()
-        active.current?.abort()
-        const controller = new AbortController()
-        active.current = controller
-        setStatus({ loading: true, error: '' })
-        try {
-          const id = await search(session, number, controller.signal)
-          if (!controller.signal.aborted) void navigate('/containers/' + id)
-        } catch (error) {
-          if (!controller.signal.aborted) setStatus({ loading: false, error: (error as Error).message })
+  return <div>
+    <form className="flex gap-2" onSubmit={async e => {
+      e.preventDefault()
+      active.current?.abort()
+      const controller = new AbortController()
+      active.current = controller
+      const number = String(new FormData(e.currentTarget).get('number')).trim().toUpperCase()
+      setStatus({ loading: true, error: '' })
+      try {
+        let id: string
+        if (session) id = await search(session, number, controller.signal)
+        else {
+          const response = await fetch('/api/containers', { signal: controller.signal })
+          if (!response.ok) throw new Error('Registry unavailable. Check the local services.')
+          const { containers } = await response.json()
+          const matches = containers.filter((c: { equipmentId: string }) =>
+            validEquipment(c.equipmentId) && containerNumber(c.equipmentId)?.toUpperCase() === number)
+          if (!matches.length) throw new Error('No registered container matches that number.')
+          if (matches.length > 1) throw new Error('Multiple matches. Select the equipment ID in the registry.')
+          id = matches[0].equipmentId
         }
-      }}>
-        <input type="search" aria-label="Container number" value={number} required
-          placeholder="Container number, e.g. MSCU1234567" onChange={event => {
-            active.current?.abort()
-            setNumber(event.target.value)
-            setStatus({ loading: false, error: '' })
-          }} />
-        <button disabled={status.loading}>{status.loading ? 'Searching…' : 'Search'}</button>
-      </form>
-      {status.error ? <p role="alert">{status.error}</p> : <p className="hint">
-        {session ? 'Use the number printed on the container.' : 'Use demo access to search by number, or open a registration below.'}
-      </p>}
-    </div>
-    <svg className="freight" viewBox="0 0 340 174" aria-hidden="true">
-      <path d="M15 126 225 77 329 110 114 167Z" fill="#0b2634" opacity=".5"/>
-      <path d="M37 58 228 18 300 41 110 85Z" fill="#ffc08e"/>
-      <path d="M110 85 300 41V117L110 161Z" fill="#ff8750"/>
-      <path d="M37 58 110 85V161L37 133Z" fill="#cc542a"/>
-      <g transform="translate(114 87) skewY(-13)">
-        {Array.from({length: 18}, (_, i) => <path key={i} d={`M${i*10+4} 4v62`} stroke="#d95d31" strokeWidth="5"/>)}
-        <path d="M0 0H182V70H0Z" stroke="#ffc493" strokeWidth="2" fill="none"/>
-        <rect x="12" y="10" width="55" height="17" fill="#fff6e9"/>
-        <text x="16" y="22" fill="#692e1b" fontSize="10" fontFamily="monospace">MSCU 123</text>
-      </g>
-      <g stroke="#782f23" strokeWidth="2" fill="none" transform="translate(42 65) skewY(20)">
-        <path d="M0 0H63V65H0ZM31 0V65M0 40H63"/>
-        <path d="M7 -2V67M24 -2V67M39 -2V67M56 -2V67" stroke="#ffe0bd"/>
-      </g>
-    </svg>
-  </section>
+        if (!controller.signal.aborted) {
+          setStatus({ loading: false, error: '' })
+          void navigate('/containers/' + id)
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) setStatus({ loading: false, error: (error as Error).message })
+      }
+    }}>
+      <InputGroup className="rounded-lg">
+        <InputGroupInput required type="search" name="number" aria-label="Container number" placeholder="Container number"
+          onChange={() => { active.current?.abort(); setStatus({ loading: false, error: '' }) }}/>
+        <InputGroupAddon><Search/></InputGroupAddon>
+      </InputGroup>
+      <Button disabled={status.loading}>{status.loading ? 'Searching…' : 'Search'}</Button>
+    </form>
+    {status.error && <p className="mt-3" role="alert">{status.error}</p>}
+  </div>
 }

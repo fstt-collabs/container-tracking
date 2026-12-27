@@ -35,5 +35,5 @@ export function ServiceStatus() {
     }
   }, [])
 
-  return <p role="status">{status}</p>
+  return <span className="service" role="status"><i data-online={status.startsWith('Connected')}/>{status}</span>
 }

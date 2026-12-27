@@ -1,0 +1,116 @@
+import { useMemo, useState } from 'react'
+import { ArrowDownWideNarrow, ArrowUpWideNarrow, BadgeCheck, Boxes, ChevronDown, ClipboardCheck,
+  Handshake, History, Link2, MapPin, PackageCheck, ShieldCheck, Ship, TrainFront, Truck, Wrench } from 'lucide-react'
+import { Card } from './components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './components/ui/collapsible'
+import { Tabs, TabsList, TabsTrigger } from './components/ui/tabs'
+import { Button } from './components/ui/button'
+import { Badge } from './components/ui/badge'
+import type { Entry } from './journey'
+import { displayTime } from './movement-data'
+import { GateHistory } from './ReportVersions'
+
+const date = new Intl.DateTimeFormat('en-GB', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+export const transport = { sea: Ship, rail: TrainFront, road: Truck }
+
+function marker(row: Entry) {
+  if (row.event) return ['acceptance', 'proposal'].includes(row.event.type) ? Handshake : ShieldCheck
+  if (row.trip) return row.versions?.[0]?.kind === 'gate_in' ? MapPin : transport[row.trip.plan.mode]
+  if (row.operation?.kind === 'inspected') return ClipboardCheck
+  if (row.operation?.kind.includes('maintenance')) return Wrench
+  return row.operation?.kind === 'loaded' ? Boxes : PackageCheck
+}
+
+function Evidence({ row }: { row: Entry }) {
+  const { operation: op, event, trip, versions } = row
+  if (event) return <dl className="source">
+    <dt>Block</dt><dd>#{event.blockNumber} · Log {event.logIndex}</dd>
+    {event.party && event.type !== 'pickup-revoked' && <><dt>Party</dt><dd><code>{event.party}</code></dd></>}
+    <dt>Transaction</dt><dd><code>{event.transactionHash}</code></dd>
+  </dl>
+  if (op) return <dl className="source">
+    <dt>Occurred</dt><dd>{displayTime(op.occurredAt)}</dd>
+    <dt>Recorded</dt><dd>{displayTime(op.recordedAt)}</dd>
+    <dt>Source</dt><dd>{op.organizationId} · {op.authorId}</dd>
+    {op.tripReference && <><dt>Trip</dt><dd>{op.tripReference}</dd></>}
+    {op.details && <><dt>Details</dt><dd>{op.details}</dd></>}
+    {op.evidenceReference && <><dt>Evidence</dt><dd>{op.evidenceReference}</dd></>}
+  </dl>
+  if (!trip) return null
+  const { plan } = trip
+  return <>
+    <strong>#{plan.id} · {plan.origin.name} → {plan.destination.name}</strong>
+    <p>{[plan.tripReference, plan.mode, plan.loadState, plan.dispatchReference].filter(Boolean).join(' · ')}</p>
+    {versions ? <GateHistory versions={versions} name={row.subtitle} label={versions[0].kind === 'gate_in' ? 'Gate-in' : 'Gate-out'}/>
+      : <p>Planned by {plan.plannedBy} · {plan.planningOrganizationId} · {displayTime(plan.plannedAt)}</p>}
+  </>
+}
+
+function TimelineRow({ row, latest, sample }: { row: Entry; latest: boolean; sample: boolean }) {
+  const Icon = marker(row)
+  const gate = row.versions?.[0].kind
+  const sea = sample && row.trip?.plan.mode === 'sea' && gate === 'gate_out'
+  const title = sea ? 'Vessel departed' : sample && row.operation?.kind === 'loaded' ? 'Loaded onto vessel' : row.title
+  const detail = sample && row.event?.type === 'acceptance' ? 'Valencia Terminal → Adriatic Shipping'
+    : sample && row.event?.type === 'proposal' ? 'Valencia Terminal' : row.subtitle
+  return <Collapsible className="event">
+    <CollapsibleTrigger className="event-trigger group">
+      <span className="event-time">{row.time
+        ? <time dateTime={row.time}>{new Date(row.time).toISOString().slice(11, 16)}</time>
+        : `#${row.event?.blockNumber}`}</span>
+      <span className="event-symbol" data-category={row.category} data-first={latest} data-kind={row.operation?.kind ?? gate}>
+        <Icon size={19}/>
+      </span>
+      <span className="event-info">
+        <span className="event-title">{title}
+          {latest && <Badge className="latest">Latest</Badge>}
+          {row.event && <Badge className="finalized"><BadgeCheck/>Finalized</Badge>}
+          {(row.versions?.length ?? 0) > 1 && <Badge variant="secondary">Corrected</Badge>}
+        </span>
+        <span className="event-desc">{row.event ? <Link2/> : <MapPin/>}
+          <span>{detail}{!sample && row.trip && ` · #${row.trip.plan.id}`}
+            {!sample && (row.operation?.tripReference || row.trip?.plan.tripReference) &&
+              ` · ${row.operation?.tripReference ?? row.trip?.plan.tripReference}`}</span>
+        </span>
+      </span>
+      <ChevronDown size={17} className="chev group-data-[state=open]:rotate-180"/>
+    </CollapsibleTrigger>
+    <CollapsibleContent><div className="evidence"><Evidence row={row}/></div></CollapsibleContent>
+  </Collapsible>
+}
+
+export function Timeline({ entries, sample }: { entries: Entry[]; sample: boolean }) {
+  const [category, setCategory] = useState('All events')
+  const [ascending, setAscending] = useState(false)
+  const sections = useMemo(() => {
+    const groups = new Map<string, Entry[]>()
+    for (const row of entries) {
+      if (category !== 'All events' && category !== row.category) continue
+      const day = row.time ? date.format(new Date(row.time)) : 'Finalized blocks'
+      if (!groups.has(day)) groups.set(day, [])
+      groups.get(day)!.push(row)
+    }
+    const days = Array.from(groups.keys()).filter(day => day !== 'Finalized blocks')
+    if (ascending) days.reverse()
+    if (groups.has('Finalized blocks')) days.push('Finalized blocks')
+    return days.map(day => ({ day, rows: ascending ? groups.get(day)!.reverse() : groups.get(day)! }))
+  }, [entries, category, ascending])
+  return <Card className="timeline">
+    <div className="flex items-center justify-between gap-2">
+      <h2><History/>Timeline <span className="count">{sections.reduce((sum, group) => sum + group.rows.length, 0)}</span></h2>
+      <Button size="sm" variant="ghost" className="sort" onClick={() => setAscending(v => !v)}>
+        {ascending ? <ArrowUpWideNarrow/> : <ArrowDownWideNarrow/>}{ascending ? 'Oldest first' : 'Newest first'}
+      </Button>
+    </div>
+    <Tabs value={category} onValueChange={setCategory}>
+      <TabsList variant="line" aria-label="Filter timeline">
+        {['All events', 'Movement', 'Custody', 'Operations'].map(c => <TabsTrigger key={c} value={c}>{c}</TabsTrigger>)}
+      </TabsList>
+    </Tabs>
+    {!sections.length && <p className="py-8 hint">No {category === 'All events' ? '' : category.toLowerCase()} events to show.</p>}
+    {sections.map(({ day, rows }) => <section className="day" key={day}>
+      <h3>{day}{day !== 'Finalized blocks' && <span>UTC</span>}</h3>
+      {rows.map(row => <TimelineRow key={row.id} row={row} latest={!!row.time && row === entries[0]} sample={sample}/>)}
+    </section>)}
+  </Card>
+}

@@ -3,6 +3,8 @@ export type CustodyHistoryEntry = {
   blockNumber: number
   logIndex: number
   transactionHash: string
+  party?: string
+  occurredAt?: string
 }
 
 export type CustodyHistoryView = {
@@ -10,6 +12,7 @@ export type CustodyHistoryView = {
   owner: string
   custodian: string
   pendingRecipient?: string
+  lifecycle?: { held: boolean; retired: boolean; pickupParty?: string }
   history: CustodyHistoryEntry[]
 }
 
@@ -39,10 +42,15 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
       (typeof value.pendingRecipient !== 'string' || !addressPattern.test(value.pendingRecipient))) ||
     !Array.isArray(value.history)) return null
 
+  const lifecycle = value.lifecycle
+  if (lifecycle !== undefined && (!isRecord(lifecycle) || typeof lifecycle.held !== 'boolean'
+    || typeof lifecycle.retired !== 'boolean' || (lifecycle.pickupParty !== undefined &&
+      (typeof lifecycle.pickupParty !== 'string' || !addressPattern.test(lifecycle.pickupParty))))) return null
   const history: CustodyHistoryEntry[] = []
   for (const entry of value.history) {
     if (!isRecord(entry) || typeof entry.type !== 'string' ||
       !Object.hasOwn(eventTypes, entry.type) ||
+      (entry.party !== undefined && (typeof entry.party !== 'string' || !addressPattern.test(entry.party))) ||
       !Number.isSafeInteger(entry.blockNumber) || (entry.blockNumber as number) < 0 ||
       !Number.isSafeInteger(entry.logIndex) || (entry.logIndex as number) < 0 ||
       typeof entry.transactionHash !== 'string' || !transactionHashPattern.test(entry.transactionHash)) return null
@@ -52,6 +60,7 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
       blockNumber: entry.blockNumber as number,
       logIndex: entry.logIndex as number,
       transactionHash: entry.transactionHash,
+      ...(entry.party && { party: entry.party }),
     })
   }
 
@@ -59,6 +68,7 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
     equipmentId: value.equipmentId,
     owner: value.owner,
     custodian: value.custodian,
+    ...(lifecycle && { lifecycle: lifecycle as CustodyHistoryView['lifecycle'] }),
     ...(value.pendingRecipient === undefined ? {} : { pendingRecipient: value.pendingRecipient }),
     history,
   }

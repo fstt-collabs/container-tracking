@@ -1,8 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useBeforeUnload, useBlocker } from 'react-router'
+import { useBeforeUnload } from 'react-router'
+import { Button } from './components/ui/button'
+import { ChevronDown } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './components/ui/collapsible'
 import { PilotError } from './movement-api'
 
 export type Saved = (id: string, message: string) => void
+
+export function EntryForm({ label, children }: { label: string; children: ReactNode }) {
+  return <Collapsible className="entry">
+    <CollapsibleTrigger asChild>
+      <Button variant="ghost" className="group w-full justify-between text-primary">
+        {label}<ChevronDown className="group-data-[state=open]:rotate-180"/>
+      </Button>
+    </CollapsibleTrigger>
+    <CollapsibleContent forceMount className="data-[state=closed]:hidden">{children}</CollapsibleContent>
+  </Collapsible>
+}
 
 export function SaveForm({ title, children, submit, onSaved, reload }: {
   title: string
@@ -16,10 +30,6 @@ export function SaveForm({ title, children, submit, onSaved, reload }: {
   const [blocked, setBlocked] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef<AbortController | null>(null)
-  const navigation = useBlocker(() => pending.current !== null)
-  useEffect(() => {
-    if (navigation.state === 'blocked') navigation.reset()
-  }, [navigation])
   useBeforeUnload(event => {
     if (!pending.current) return
     event.preventDefault()
@@ -38,7 +48,7 @@ export function SaveForm({ title, children, submit, onSaved, reload }: {
       const id = await submit(new FormData(event.currentTarget), controller.signal)
       if (!controller.signal.aborted) {
         pending.current = null
-        onSaved(id, title + ' saved for trip #' + id + '.')
+        onSaved(id, title + (id ? ' saved for trip #' + id + '.' : ' saved.'))
       }
     } catch (failure) {
       if (controller.signal.aborted) return
@@ -53,7 +63,7 @@ export function SaveForm({ title, children, submit, onSaved, reload }: {
     }}>
     <fieldset disabled={busy || blocked}>{children}</fieldset>
     {error && <p role="alert">{error}</p>}
-    {blocked ? <button type="button" onClick={reload}>Reload and review</button>
-      : <button disabled={busy}>{busy ? 'Saving…' : 'Save ' + title.toLowerCase()}</button>}
+    {blocked ? <Button type="button" onClick={reload}>Reload and review</Button>
+      : <Button disabled={busy}>{busy ? 'Saving…' : 'Save ' + title.toLowerCase()}</Button>}
   </form>
 }

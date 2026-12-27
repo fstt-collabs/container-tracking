@@ -4,7 +4,7 @@ Track a reusable logistics container from registration to retirement. The contai
 
 ## Equipment and transport
 
-- **Equipment:** Start with intermodal freight containers. Keep the equipment type separate from the movement mode. A container can move by road, rail, or sea; a movement can also stay entirely on land.
+- **Equipment:** Track intermodal freight containers by their number. A container can move by road, rail, or sea; a movement can also stay entirely on land.
 - **Trips and legs:** A trip can have several legs with different carriers, modes, and locations. A leg can move a loaded or empty container. A storage period at a yard, depot, or warehouse can occur between trips or during one.
 - **Air:** Model air as a distinct mode with compatible equipment, such as an air cargo unit load device (ULD). If cargo transfers from a freight container to a ULD, record that link off-chain and track the two assets separately. Their custody and equipment IDs do not carry over.
 - **Parties:** Owners, custodians, facilities, carriers, and inspectors can be different organizations. A custody handover does not transfer registered ownership. The prototype records ownership claims for this system; it does not establish legal title.
@@ -13,8 +13,8 @@ Track a reusable logistics container from registration to retirement. The contai
 
 | Stage | What the app supports |
 | --- | --- |
-| Register and commission | Register an equipment ID and type, identify the owner and first custodian, and put the asset into service. |
-| Allocate and prepare | Assign the asset to a trip or empty repositioning leg. Record pickup instructions, loading, seal details, and documents where applicable. |
+| Register and commission | Register a container number, identify the owner and first custodian, and put the asset into service. |
+| Allocate and prepare | Assign the asset to a trip or empty repositioning leg. Record pickup instructions, loading, seal details, and external evidence references where applicable. |
 | Move and hand over | Record departures and arrivals by leg. The current custodian proposes a handover to a named recipient, who accepts it. Keep both signatures verifiable in the trip timeline. |
 | Inspect and release | Log damage, seal issues, or missing documents. An authorized party can place a hold and clear it after resolution. A release names the pickup party; a hold blocks collection even if pickup was already authorized. |
 | Deliver, unload, and return | Record delivery and unloading. Return the empty container to a depot, put it in storage, or assign it to another trip. Close the trip while keeping the asset history. |
@@ -24,7 +24,7 @@ Track a reusable logistics container from registration to retirement. The contai
 
 **One contract validates the actions that organizations need to verify independently.** It stores the minimum state needed to enforce registered ownership and custody, the pending recipient, active holds, pickup authorization, and retirement. Authorized wallets change this state, and contract events record what happened. Participants sign with their own wallets. Go and PostgreSQL must not grant an action the contract would reject.
 
-**PostgreSQL stores operational data:** equipment details, organizations, locations, trips and legs, milestones, inspections, and document metadata. It also holds a queryable copy of contract events for the dashboard. Rebuild that copy from the chain when necessary. Store uploads in a file volume in local development; keep personal data, documents, and photos off-chain. For a receipt that needs independent verification, commit a hash of the exact file bytes to the chain and give the parties a copy of the file. The hash verifies the copy; it does not store it or guarantee that it remains available.
+**PostgreSQL stores operational data:** trips and legs, gate reports, milestones, inspections, and their sources. It also holds a queryable copy of contract events for the dashboard. Rebuild that copy from the chain when necessary. Optional evidence references point to records held elsewhere. Document uploads and equipment metadata are outside the scope of the app.
 
 **The prototype models trust boundaries explicitly.** Anvil is a single local node. It demonstrates signature checks and contract enforcement, but does not demonstrate a decentralized network or verify the physical location, condition, or movement of equipment. A wallet must be assigned to an organization and given the appropriate contract authority before it can act for that organization.
 
