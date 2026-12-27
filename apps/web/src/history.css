@@ -200,6 +200,7 @@ footer { justify-content: space-between; padding: 30px 0; color: var(--color-mut
   .registry .tools > div { min-width: 0 }
   .registry .tools > button { width: 36px; padding: 0 }
   .registry .tools > button span { display: none }
+  .registry input::placeholder { font-size: 13px }
   .registry table, .registry tbody { display: block }
   .registry thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
   .registry tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding-block: 16px; gap: 10px 6px; border-top: 1px solid var(--color-border); border-bottom: none }
@@ -242,4 +243,9 @@ footer { justify-content: space-between; padding: 30px 0; color: var(--color-mut
   .pair, .time-fields { grid-template-columns: 1fr }
   .source { gap: 6px 8px; font-size: 12px }
   footer { flex-wrap: wrap }
+}
+@media(max-width: 370px) {
+  .registry .tools > div { flex-basis: 100% }
+  .registry .tools > button { width: auto; padding: 0 10px }
+  .registry .tools > button span { display: inline }
 }

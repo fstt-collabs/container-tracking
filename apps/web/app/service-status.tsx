@@ -19,8 +19,9 @@ export function ServiceStatus() {
           setStatus('API unavailable')
           return
         }
-        const health: { chainId: number } = await response.json()
-        setStatus(`Connected to chain ${health.chainId} and PostgreSQL`)
+        const health: { chainId: number; database: string } = await response.json()
+        setStatus(Number.isSafeInteger(health.chainId) && health.database === 'ok'
+          ? `Connected to chain ${health.chainId} and PostgreSQL` : 'Service status unavailable')
       } catch {
         if (!controller.signal.aborted) setStatus('API unavailable')
       } finally {

@@ -86,7 +86,7 @@ export function ContainerSearch() {
       }
     }}>
       <InputGroup className="rounded-lg">
-        <InputGroupInput required type="search" name="number" aria-label="Container number" placeholder="Container number"
+        <InputGroupInput required type="search" name="number" aria-label="Container number" placeholder="Container no."
           onChange={() => { active.current?.abort(); setStatus({ loading: false, error: '' }) }}/>
         <InputGroupAddon><Search/></InputGroupAddon>
       </InputGroup>
