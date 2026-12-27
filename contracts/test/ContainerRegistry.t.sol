@@ -248,4 +248,53 @@ contract ContainerRegistryTest {
         VM.prank(CUSTODIAN_B);
         registry.acceptCustodyTransfer(EQUIPMENT_ID);
     }
+
+    function testHoldBlocksAuthorizedPickupUntilCleared() public {
+        VM.prank(OWNER);
+        registry.configurePickup(EQUIPMENT_ID, CUSTODIAN_B);
+        VM.prank(OWNER);
+        registry.setHold(EQUIPMENT_ID, true);
+        VM.prank(CUSTODIAN_A);
+        registry.proposeCustodyTransfer(EQUIPMENT_ID, CUSTODIAN_B);
+
+        VM.expectRevert(ContainerRegistry.PickupBlocked.selector);
+        VM.prank(CUSTODIAN_B);
+        registry.acceptCustodyTransfer(EQUIPMENT_ID);
+
+        VM.prank(OWNER);
+        registry.setHold(EQUIPMENT_ID, false);
+        VM.prank(CUSTODIAN_B);
+        registry.acceptCustodyTransfer(EQUIPMENT_ID);
+        (address pickupParty, bool held, bool retired) = registry.lifecycle(EQUIPMENT_ID);
+        require(pickupParty == address(0) && !held && !retired, "pickup not consumed");
+    }
+
+    function testOnlyAuthorizedPickupPartyCanAcceptWhileAuthorizationExists() public {
+        VM.prank(OWNER);
+        registry.configurePickup(EQUIPMENT_ID, CUSTODIAN_B);
+        VM.prank(CUSTODIAN_A);
+        registry.proposeCustodyTransfer(EQUIPMENT_ID, CUSTODIAN_C);
+
+        VM.expectRevert(ContainerRegistry.PickupBlocked.selector);
+        VM.prank(CUSTODIAN_C);
+        registry.acceptCustodyTransfer(EQUIPMENT_ID);
+    }
+
+    function testOwnershipTransferAndRetirementKeepExistingCustody() public {
+        VM.prank(OWNER);
+        registry.transferOwnership(EQUIPMENT_ID, CUSTODIAN_B);
+        VM.expectRevert(ContainerRegistry.Unauthorized.selector);
+        VM.prank(OWNER);
+        registry.retire(EQUIPMENT_ID);
+        VM.prank(CUSTODIAN_A);
+        registry.proposeCustodyTransfer(EQUIPMENT_ID, CUSTODIAN_C);
+        VM.prank(CUSTODIAN_B);
+        registry.retire(EQUIPMENT_ID);
+        (address owner, address custodian, address pending) = registry.containers(EQUIPMENT_ID);
+        require(owner == CUSTODIAN_B && custodian == CUSTODIAN_A && pending == address(0), "wrong retired state");
+
+        VM.expectRevert(ContainerRegistry.InactiveContainer.selector);
+        VM.prank(CUSTODIAN_A);
+        registry.proposeCustodyTransfer(EQUIPMENT_ID, CUSTODIAN_C);
+    }
 }

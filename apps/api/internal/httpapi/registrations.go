@@ -23,7 +23,8 @@ const (
 
 	proposedTopic = "0xe956e5026423c7bbb0d1ee11a719bec3d8f55cf02707258376a5b91de51df1ab"
 
-	acceptedTopic = "0x393edab35d9add7927ed83027d20df9dcd1b42e871f958fe1474f043bda8ae8d"
+	acceptedTopic  = "0x393edab35d9add7927ed83027d20df9dcd1b42e871f958fe1474f043bda8ae8d"
+	lifecycleTopic = "0xcd6b1deb1f4a005545566065e6def4371cc5828fb93a9c4f1e51014277efac2a"
 )
 
 type registrationLog struct {
@@ -148,6 +149,7 @@ func (a *finalityAPI) registrationLogs(
 		registeredTopic,
 		proposedTopic,
 		acceptedTopic,
+		lifecycleTopic,
 	}
 
 	var allLogs []registrationLog
@@ -285,7 +287,7 @@ func (a *finalityAPI) registrationLogs(
 			}
 
 			container, exists := containers[equipmentID]
-			if !exists || !strings.EqualFold(container.Custodian, outgoing) ||
+			if !exists || container.Lifecycle.Retired || !strings.EqualFold(container.Custodian, outgoing) ||
 				incoming == "0x"+strings.Repeat("0", 40) ||
 				strings.EqualFold(incoming, outgoing) {
 				return nil, nil, errors.New("inconsistent custody proposal")
@@ -309,7 +311,9 @@ func (a *finalityAPI) registrationLogs(
 			}
 
 			container, exists := containers[equipmentID]
-			if !exists || !strings.EqualFold(container.Custodian, outgoing) ||
+			if !exists || container.Lifecycle.Retired || container.Lifecycle.Held ||
+				(container.Lifecycle.PickupParty != nil && *container.Lifecycle.PickupParty != incoming) ||
+				!strings.EqualFold(container.Custodian, outgoing) ||
 				container.PendingCustodian == nil ||
 				!strings.EqualFold(*container.PendingCustodian, incoming) {
 				return nil, nil, errors.New("inconsistent custody acceptance")
@@ -321,6 +325,16 @@ func (a *finalityAPI) registrationLogs(
 
 			container.Custodian = incoming
 			container.PendingCustodian = nil
+			container.Lifecycle.PickupParty = nil
+
+		case lifecycleTopic:
+			container := containers[equipmentID]
+			if container == nil || container.Lifecycle.Retired {
+				return nil, nil, errors.New("lifecycle event for inactive container")
+			}
+			if err := applyLifecycle(container, &event, entry.Topics[2], entry.Topics[3]); err != nil {
+				return nil, nil, err
+			}
 
 		default:
 			return nil, nil, errors.New("unknown registry event")

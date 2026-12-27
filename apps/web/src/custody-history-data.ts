@@ -1,5 +1,5 @@
 export type CustodyHistoryEntry = {
-  type: 'registration' | 'proposal' | 'acceptance'
+  type: typeof eventTypes[keyof typeof eventTypes]
   blockNumber: number
   logIndex: number
   transactionHash: string
@@ -17,6 +17,12 @@ const eventTypes = {
   ContainerRegistered: 'registration',
   CustodyTransferProposed: 'proposal',
   CustodyTransferAccepted: 'acceptance',
+  PickupAuthorized: 'pickup-authorized',
+  PickupAuthorizationRevoked: 'pickup-revoked',
+  HoldPlaced: 'hold-placed',
+  HoldCleared: 'hold-cleared',
+  OwnershipTransferred: 'ownership-transferred',
+  ContainerRetired: 'retired',
 } as const
 
 const addressPattern = /^0x[\da-f]{40}$/i

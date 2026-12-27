@@ -1,5 +1,17 @@
 import { orderedCustodyHistory, type CustodyHistoryView } from './custody-history-data'
 
+const eventLabels = {
+  registration: 'Container registered',
+  proposal: 'Handover proposed',
+  acceptance: 'Handover accepted',
+  'pickup-authorized': 'Pickup authorized',
+  'pickup-revoked': 'Pickup authorization revoked',
+  'hold-placed': 'Hold placed',
+  'hold-cleared': 'Hold cleared',
+  'ownership-transferred': 'Ownership transferred',
+  retired: 'Container retired',
+}
+
 export type CustodyHistoryState =
   | { status: 'loading' }
   | { status: 'not-found' }
@@ -26,7 +38,7 @@ export function CustodyHistory({ state }: { state: CustodyHistoryState }) {
       <ol aria-label="Ordered custody history">
         {history.map((entry) => (
           <li key={`${entry.transactionHash}-${entry.logIndex}`}>
-            <h3>{entry.type === 'proposal' ? 'Handover proposed' : entry.type === 'acceptance' ? 'Handover accepted' : 'Container registered'}</h3>
+            <h3>{eventLabels[entry.type]}</h3>
             <p>Block <code>{entry.blockNumber}</code> · Log <code>{entry.logIndex}</code> · Transaction <code>{entry.transactionHash}</code></p>
           </li>
         ))}

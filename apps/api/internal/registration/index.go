@@ -11,12 +11,19 @@ import (
 
 // Container represents the latest finalized state of a registered container.
 type Container struct {
-	EquipmentID      string  `json:"equipmentId"`
-	Owner            string  `json:"owner"`
-	Custodian        string  `json:"custodian"`
-	Transaction      string  `json:"transactionHash"`
-	Block            int64   `json:"blockNumber"`
-	PendingCustodian *string `json:"pendingCustodian"`
+	EquipmentID      string    `json:"equipmentId"`
+	Owner            string    `json:"owner"`
+	Custodian        string    `json:"custodian"`
+	Transaction      string    `json:"transactionHash"`
+	Block            int64     `json:"blockNumber"`
+	PendingCustodian *string   `json:"pendingCustodian"`
+	Lifecycle        Lifecycle `json:"lifecycle"`
+}
+
+type Lifecycle struct {
+	PickupParty *string `json:"pickupParty,omitempty"`
+	Held        bool    `json:"held"`
+	Retired     bool    `json:"retired"`
 }
 
 // Event represents one finalized event emitted by the registry contract.
@@ -31,14 +38,16 @@ type Event struct {
 	Block             int64   `json:"blockNumber"`
 	LogIndex          int64   `json:"logIndex"`
 	Transaction       string  `json:"transactionHash"`
+	Party             *string `json:"party,omitempty"`
 }
 
 // HistoryEvent is the compact, ordered event representation returned by the detail API.
 type HistoryEvent struct {
-	Type            string `json:"type"`
-	BlockNumber     int64  `json:"blockNumber"`
-	LogIndex        int64  `json:"logIndex"`
-	TransactionHash string `json:"transactionHash"`
+	Type            string  `json:"type"`
+	BlockNumber     int64   `json:"blockNumber"`
+	LogIndex        int64   `json:"logIndex"`
+	TransactionHash string  `json:"transactionHash"`
+	Party           *string `json:"party,omitempty"`
 }
 
 // ContainerDetail is the current finalized state and complete finalized event history.
@@ -48,6 +57,7 @@ type ContainerDetail struct {
 	Custodian        string         `json:"custodian"`
 	PendingRecipient *string        `json:"pendingRecipient,omitempty"`
 	History          []HistoryEvent `json:"history"`
+	Lifecycle        Lifecycle      `json:"lifecycle"`
 }
 
 type Index struct {
@@ -103,7 +113,8 @@ func (i *Index) ReplaceProjection(
 	// Upgrade databases created by the previous registration-only version.
 	_, err = tx.Exec(ctx, `
 		ALTER TABLE container_registrations
-		ADD COLUMN IF NOT EXISTS pending_custodian_address text
+		ADD COLUMN IF NOT EXISTS pending_custodian_address text,
+		ADD COLUMN IF NOT EXISTS lifecycle jsonb NOT NULL DEFAULT '{}'
 	`)
 	if err != nil {
 		return nil, err
@@ -131,7 +142,8 @@ func (i *Index) ReplaceProjection(
 	// Preserve the original custodian when rebuilding an existing history table.
 	_, err = tx.Exec(ctx, `
 		ALTER TABLE container_events
-		ADD COLUMN IF NOT EXISTS custodian_address text
+		ADD COLUMN IF NOT EXISTS custodian_address text,
+		ADD COLUMN IF NOT EXISTS party_address text
 	`)
 	if err != nil {
 		return nil, err
@@ -175,6 +187,7 @@ func (i *Index) ReplaceProjection(
 			"transaction_hash",
 			"block_number",
 			"pending_custodian_address",
+			"lifecycle",
 		},
 		pgx.CopyFromSlice(len(containers), func(n int) ([]any, error) {
 			c := containers[n]
@@ -186,6 +199,7 @@ func (i *Index) ReplaceProjection(
 				c.Transaction,
 				c.Block,
 				c.PendingCustodian,
+				c.Lifecycle,
 			}, nil
 		}),
 	)
@@ -208,6 +222,7 @@ func (i *Index) ReplaceProjection(
 			"block_number",
 			"log_index",
 			"transaction_hash",
+			"party_address",
 		},
 		pgx.CopyFromSlice(len(events), func(n int) ([]any, error) {
 			e := events[n]
@@ -222,6 +237,7 @@ func (i *Index) ReplaceProjection(
 				e.Block,
 				e.LogIndex,
 				e.Transaction,
+				e.Party,
 			}, nil
 		}),
 	)
@@ -237,7 +253,7 @@ func (i *Index) ReplaceProjection(
 			custodian_address,
 			transaction_hash,
 			block_number,
-			pending_custodian_address
+			pending_custodian_address, lifecycle
 		FROM container_registrations
 		WHERE registry = $1
 		ORDER BY block_number, equipment_id
@@ -257,6 +273,7 @@ func (i *Index) ReplaceProjection(
 			&c.Transaction,
 			&c.Block,
 			&c.PendingCustodian,
+			&c.Lifecycle,
 		); err != nil {
 			rows.Close()
 			return nil, err
@@ -283,13 +300,14 @@ func (i *Index) Get(ctx context.Context, registry, equipmentID string) (Containe
 	// Read state and history in one statement so a concurrent rebuild cannot
 	// advance the history past the snapshot used for the current custodian.
 	err := i.db.QueryRow(ctx, `
-		SELECT r.equipment_id, r.owner_address, r.custodian_address, r.pending_custodian_address,
+		SELECT r.equipment_id, r.owner_address, r.custodian_address, r.pending_custodian_address, r.lifecycle,
 			COALESCE((
 				SELECT json_agg(json_build_object(
 					'type', e.event_type,
 					'blockNumber', e.block_number,
 					'logIndex', e.log_index,
-					'transactionHash', e.transaction_hash
+					'transactionHash', e.transaction_hash,
+					'party', e.party_address
 				) ORDER BY e.block_number, e.log_index)
 				FROM container_events e
 				WHERE e.registry = r.registry AND e.equipment_id = r.equipment_id
@@ -297,7 +315,7 @@ func (i *Index) Get(ctx context.Context, registry, equipmentID string) (Containe
 		FROM container_registrations r
 		WHERE r.registry = $1 AND r.equipment_id = $2
 	`, registry, equipmentID).Scan(
-		&detail.EquipmentID, &detail.Owner, &detail.Custodian, &detail.PendingRecipient, &detail.History,
+		&detail.EquipmentID, &detail.Owner, &detail.Custodian, &detail.PendingRecipient, &detail.Lifecycle, &detail.History,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ContainerDetail{}, false, nil
