@@ -42,5 +42,5 @@ export async function waitForHealth(baseURL, signal) {
     if (!startup.aborted) await delay(1000, undefined, { signal })
   }
   signal.throwIfAborted()
-  throw new Error('Vite could not reach Go, PostgreSQL and Anvil within 5 minutes. ' + lastFailure?.message)
+  throw new Error('The web server could not reach the API, PostgreSQL and Anvil within 5 minutes. ' + lastFailure?.message)
 }

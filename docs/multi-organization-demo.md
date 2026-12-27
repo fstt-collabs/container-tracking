@@ -6,6 +6,8 @@ Run two independently hosted Portline instances against one Anvil chain and one 
 
 From `apps/web`, install dependencies with `npm ci`, then run `npm run demo:organizations`. The runner prints two loopback URLs and a fresh admin password for each instance. It deploys the registry and finalizes a sample container before printing the links. Press Ctrl+C to remove the disposable environment, including both databases.
 
+Both instances reuse the same API binary and static web build. The containers do not install dependencies or compile on startup. Docker caches the builds between runs; each run still starts with fresh organization databases and a fresh Anvil chain.
+
 1. On **North Depot**, sign in as `admin`. Open the account menu and choose **Manage employees**. Invite a dispatcher and a facility reporter assigned to North Depot. Copy each generated password when it is displayed and share it privately with the person testing that role.
 2. Sign in as the dispatcher. Plan a road trip from **North Depot** to **Carrier Rail Terminal**. Sign in as the reporter and record gate-out. Under **Share gate-out**, prepare and copy the signed report package.
 3. On **Intermodal Carrier**, sign in as its admin. Open the same container, choose **Import partner report**, and paste the package. Expand the partner gate-out in the timeline to see the organization, shared leg ID, signature, and revision history. Reimporting the same package is safe. If the depot corrects the report, export and import the updated package.

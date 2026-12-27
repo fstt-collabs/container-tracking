@@ -49,6 +49,7 @@ async function uiLogin(page, username, password) {
   await dialog.getByLabel('Username').fill(username)
   await dialog.getByLabel('Password', { exact: true }).fill(password)
   await dialog.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('button', { name: username, exact: true })).toBeVisible()
 }
 
@@ -60,7 +61,7 @@ async function verify({ depotURL, carrierURL, depot, carrier, registry, signal }
     await page.goto(depotURL + detailPath)
     await uiLogin(page, 'admin', depot.password)
     await page.getByRole('button', { name: 'admin', exact: true }).click()
-    await page.getByRole('button', { name: 'Manage employees' }).click()
+    await page.getByRole('dialog', { name: depot.name }).getByRole('button', { name: 'Manage employees' }).click()
     const members = page.getByRole('dialog', { name: 'Manage employees' })
     await members.getByLabel('New username').fill('gate-clerk')
     await members.getByRole('combobox', { name: 'Role', exact: true }).selectOption('reporter')
@@ -178,10 +179,19 @@ try {
       { id: 'rail-terminal', name: 'Carrier Rail Terminal', organizationId: 'carrier' },
     ],
   }))
-  await stack.startInfrastructure('carrier-db')
-  const registry = await deployRegistry(stack.compose)
-  const registered = await registry.send(registry.registrar, 'register(bytes32,address,address)', equipment, registry.registrar, registry.outgoing)
-  await stack.startApplication(registry.address, 'carrier-api', 'carrier-web')
+  const [build, chain] = await Promise.allSettled([
+    stack.compose(['build', 'api', 'web']),
+    (async () => {
+      await stack.startInfrastructure('carrier-db')
+      const registry = await deployRegistry(stack.compose)
+      const registered = await registry.send(registry.registrar, 'register(bytes32,address,address)', equipment, registry.registrar, registry.outgoing)
+      return { registry, registered }
+    })(),
+  ])
+  if (build.status === 'rejected') throw build.reason
+  if (chain.status === 'rejected') throw chain.reason
+  const { registry, registered } = chain.value
+  await stack.startApplication(registry.address, { prebuilt: true, services: ['carrier-api', 'carrier-web'] })
   const [depotURL, carrierURL] = await Promise.all([stack.webURL(), stack.webURL('carrier-web')])
   await Promise.all([depotURL, carrierURL].map(async base => {
     await waitForHealth(base, controller.signal)
@@ -202,7 +212,7 @@ try {
 } catch (error) {
   if (!controller.signal.aborted) {
     console.error(error)
-    await stack.compose(['logs', '--no-color', '--tail', '20', 'api', 'carrier-api']).catch(() => {})
+    await stack.compose(['logs', '--no-color', '--tail', '20', 'api', 'web', 'carrier-api', 'carrier-web']).catch(() => {})
     process.exitCode = 1
   }
 } finally {

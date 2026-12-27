@@ -2,19 +2,46 @@
 # separate application services, database volumes, and report signing keys.
 services:
   api:
+    build:
+      dockerfile: docker/organizations.Dockerfile
+      target: organization-api
+    command: !reset null
+    working_dir: /
+    healthcheck: &api-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
     environment:
       ORG_ID: depot
       ORG_DIRECTORY: /run/portline/directory.json
       ORG_ADMIN_PASSWORD: ${ORG_DEPOT_ADMIN_PASSWORD:?set the depot admin password}
       ORG_REPORT_KEY_ID: demo
       ORG_REPORT_SEED: ${ORG_DEPOT_REPORT_SEED:?set the depot signing seed}
-    volumes:
+    volumes: !override
       - ${ORG_DIRECTORY_PATH:?set the shared directory path}:/run/portline/directory.json:ro,z
+
+  web:
+    build:
+      dockerfile: docker/organizations.Dockerfile
+      target: organization-web
+    command: !reset null
+    working_dir: /
+    volumes: !reset []
+    healthcheck: &web-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      PORTLINE_API_UPSTREAM: api:8080
 
   carrier-api:
     extends:
       file: compose.yaml
       service: api
+    image: ${COMPOSE_PROJECT_NAME}-api
+    build: !reset null
+    command: !reset null
+    working_dir: /
+    healthcheck: *api-health
     depends_on: !override
       carrier-db:
         condition: service_healthy
@@ -25,7 +52,7 @@ services:
       ORG_ADMIN_PASSWORD: ${ORG_CARRIER_ADMIN_PASSWORD:?set the carrier admin password}
       ORG_REPORT_KEY_ID: demo
       ORG_REPORT_SEED: ${ORG_CARRIER_REPORT_SEED:?set the carrier signing seed}
-    volumes:
+    volumes: !override
       - ${ORG_DIRECTORY_PATH:?set the shared directory path}:/run/portline/directory.json:ro,z
 
   carrier-db:
@@ -39,13 +66,19 @@ services:
     extends:
       file: compose.yaml
       service: web
+    image: ${COMPOSE_PROJECT_NAME}-web
+    build: !reset null
+    command: !reset null
+    working_dir: /
+    volumes: !reset []
+    healthcheck: *web-health
+    depends_on:
+      carrier-api:
+        condition: service_healthy
     environment:
-      VITE_API_PROXY_TARGET: http://carrier-api:8080
+      PORTLINE_API_UPSTREAM: carrier-api:8080
     ports: !override
       - "127.0.0.1:${CARRIER_WEB_PORT:-5174}:5173"
-    volumes:
-      - carrier-node-modules:/workspace/apps/web/node_modules
 
 volumes:
   carrier-data:
-  carrier-node-modules:

@@ -37,9 +37,9 @@ export function demoStack(signal, { extraCompose, overrides } = {}) {
     await compose(['up', '-d', '--wait', '--wait-timeout', '120', 'chain', 'db', ...extra])
   }
 
-  async function startApplication(registry, ...extra) {
+  async function startApplication(registry, { prebuilt = false, services = [] } = {}) {
     env.CONTAINER_REGISTRY_ADDRESS = registry
-    await compose(['up', '-d', '--build', 'api', 'web', ...extra])
+    await compose(['up', '-d', prebuilt ? '--no-build' : '--build', 'api', 'web', ...services])
   }
 
   async function cleanup() {
