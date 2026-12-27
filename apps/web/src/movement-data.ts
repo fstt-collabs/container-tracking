@@ -17,7 +17,7 @@ type Facility = { id: string; name: string }
 export type Movement = {
   id: string
   equipmentId: string
-  mode: 'road'
+  mode: 'road' | 'rail' | 'sea'
   origin: Facility
   destination: Facility
   plannedBy: string
@@ -69,7 +69,7 @@ export function validReport(r: unknown): r is Report {
 export function validMovement(m: unknown, equipment: string): m is Movement {
   return record(m) && validId(m.id) && validEquipment(m.equipmentId)
     && m.equipmentId.toLowerCase() === equipment.toLowerCase()
-    && m.mode === 'road' && facility(m.origin) && facility(m.destination)
+    && (m.mode === 'road' || m.mode === 'rail' || m.mode === 'sea') && facility(m.origin) && facility(m.destination)
     && m.origin.id !== m.destination.id && instant(m.plannedAt)
     && text(m.plannedBy) && text(m.planningOrganizationId)
     && (m.dispatchReference === null || text(m.dispatchReference))

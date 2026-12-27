@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS movements (
     registry text NOT NULL,
     equipment_id text NOT NULL,
     registration_tx text NOT NULL,
-    mode text NOT NULL DEFAULT 'road' CHECK (mode = 'road'),
+    mode text NOT NULL DEFAULT 'road',
     origin_id text NOT NULL,
     destination_id text NOT NULL CHECK (destination_id <> origin_id),
     dispatch_reference text,
@@ -13,6 +13,16 @@ CREATE TABLE IF NOT EXISTS movements (
     planning_org text NOT NULL,
     planned_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'movements'::regclass AND conname = 'movement_supported_mode') THEN
+        ALTER TABLE movements DROP CONSTRAINT IF EXISTS movements_mode_check,
+            ADD CONSTRAINT movement_supported_mode CHECK (mode IN ('road', 'rail', 'sea'));
+    END IF;
+END $$;
+ALTER TABLE movements ADD COLUMN IF NOT EXISTS trip_reference text,
+    ADD COLUMN IF NOT EXISTS load_state text NOT NULL DEFAULT '' CHECK (load_state IN ('', 'empty', 'loaded'));
 CREATE INDEX IF NOT EXISTS movements_registration
     ON movements (registry, equipment_id, registration_tx, id);
 
@@ -40,3 +50,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_gate_original
     ON gate_reports (movement_id, kind) WHERE corrects_report_id IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS one_gate_successor
     ON gate_reports (corrects_report_id) WHERE corrects_report_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS operational_records (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    registry text NOT NULL,
+    equipment_id text NOT NULL,
+    registration_tx text NOT NULL,
+    kind text NOT NULL,
+    occurred_at timestamptz NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    organization_id text NOT NULL,
+    author_id text NOT NULL,
+    facility_id text NOT NULL,
+    trip_reference text,
+    details text,
+    evidence_reference text
+);
+CREATE INDEX IF NOT EXISTS operational_records_registration
+    ON operational_records (registry, equipment_id, registration_tx, occurred_at, id);

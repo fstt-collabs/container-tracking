@@ -22,8 +22,9 @@ type Pilot struct {
 }
 
 type pilotRequest struct {
-	actor  movement.Actor
-	active map[string]string // equipment ID to finalized registration transaction
+	actor   movement.Actor
+	active  map[string]string // equipment ID to finalized registration transaction
+	retired map[string]bool
 }
 
 type pilotAction func(*http.Request, pilotRequest) (any, error)
@@ -57,9 +58,10 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 				pilotError(w, 503, "unavailable", "Cannot verify registrations.")
 				return
 			}
-			req := pilotRequest{actor: actor, active: make(map[string]string, len(containers))}
+			req := pilotRequest{actor: actor, active: make(map[string]string, len(containers)), retired: make(map[string]bool)}
 			for _, c := range containers {
 				req.active[c.EquipmentID] = c.Transaction
+				req.retired[c.EquipmentID] = c.Lifecycle.Retired
 			}
 			data, err := action(r.WithContext(ctx), req)
 			switch err {
@@ -82,6 +84,8 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 				pilotError(w, 409, "stale_report", err.Error())
 			case errAmbiguous:
 				pilotError(w, 409, "ambiguous", err.Error())
+			case errRetired:
+				pilotError(w, 409, "retired", err.Error())
 			default:
 				log.Printf("movement request: %v", err)
 				pilotError(w, 503, "unavailable", "Movement storage unavailable.")
@@ -93,9 +97,15 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 	handle("POST /api/movements", p.create)
 	handle("POST /api/movements/{id}/reports", p.report)
 	handle("POST /api/reports/{id}/corrections", p.correct)
+	handle("GET /api/facilities", func(_ *http.Request, _ pilotRequest) (any, error) {
+		return map[string][]movement.Facility{"facilities": movement.Facilities()}, nil
+	})
+	handle("GET /api/containers/{equipmentId}/operations", p.listOperations)
+	handle("POST /api/containers/{equipmentId}/operations", p.recordOperation)
 }
 
 var errAmbiguous = errors.New("multiple registrations match this number")
+var errRetired = errors.New("cannot plan a movement for a retired container")
 
 func searchNumber(r *http.Request, req pilotRequest) (any, error) {
 	numbers := r.URL.Query()["number"]
@@ -168,7 +178,33 @@ func (p *Pilot) create(r *http.Request, req pilotRequest) (any, error) {
 	if !ok {
 		return nil, movement.ErrMissing
 	}
+	if req.retired[plan.EquipmentID] {
+		return nil, errRetired
+	}
 	return p.Store.Create(r.Context(), req.actor, plan, tx)
+}
+
+func (p *Pilot) listOperations(r *http.Request, req pilotRequest) (any, error) {
+	id := strings.ToLower(r.PathValue("equipmentId"))
+	tx, ok := req.active[id]
+	if !ok {
+		return nil, movement.ErrMissing
+	}
+	records, err := p.Store.ListOperations(r.Context(), id, tx)
+	return map[string][]movement.Operation{"operations": records}, err
+}
+
+func (p *Pilot) recordOperation(r *http.Request, req pilotRequest) (any, error) {
+	id := strings.ToLower(r.PathValue("equipmentId"))
+	tx, ok := req.active[id]
+	if !ok {
+		return nil, movement.ErrMissing
+	}
+	var input movement.OperationInput
+	if err := decodePilot(r, &input); err != nil {
+		return nil, err
+	}
+	return p.Store.RecordOperation(r.Context(), req.actor, id, tx, input)
 }
 
 func (p *Pilot) list(r *http.Request, req pilotRequest) (any, error) {

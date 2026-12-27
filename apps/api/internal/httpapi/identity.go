@@ -14,7 +14,11 @@ type Identities map[string]movement.Actor
 // credential, never an organization, facility or actor name.
 func DemoIdentities(getenv func(string) string) (Identities, error) {
 	ids := Identities{}
-	for key, actor := range movement.PilotActors() {
+	actors := movement.PilotActors()
+	if getenv("DEMO_SEAPORT_TOKEN") != "" {
+		actors["SEAPORT"] = movement.SeaportActor()
+	}
+	for key, actor := range actors {
 		token := getenv("DEMO_" + key + "_TOKEN")
 		if token == "" || strings.ContainsAny(token, " \t\n\r") || ids[token].ID != "" {
 			return nil, errors.New("each demo identity requires a distinct nonempty token without whitespace")

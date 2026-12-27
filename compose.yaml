@@ -65,6 +65,7 @@ services:
       DEMO_TERMINAL_TOKEN: ${DEMO_TERMINAL_TOKEN:-}
       DEMO_SUPERVISOR_TOKEN: ${DEMO_SUPERVISOR_TOKEN:-}
       DEMO_OPS_TOKEN: ${DEMO_OPS_TOKEN:-}
+      DEMO_SEAPORT_TOKEN: ${DEMO_SEAPORT_TOKEN:-}
     volumes:
       - ./apps/api:/workspace/apps/api:z
       - go-build:/home/dev/.cache/go-build
