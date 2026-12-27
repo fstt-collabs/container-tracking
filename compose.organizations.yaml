@@ -1,0 +1,51 @@
+# Use with compose.yaml. Both organizations use the same Anvil but have
+# separate application services, database volumes, and report signing keys.
+services:
+  api:
+    environment:
+      ORG_ID: depot
+      ORG_DIRECTORY: /run/portline/directory.json
+      ORG_ADMIN_PASSWORD: ${ORG_DEPOT_ADMIN_PASSWORD:?set the depot admin password}
+      ORG_REPORT_KEY_ID: demo
+      ORG_REPORT_SEED: ${ORG_DEPOT_REPORT_SEED:?set the depot signing seed}
+    volumes:
+      - ${ORG_DIRECTORY_PATH:?set the shared directory path}:/run/portline/directory.json:ro,z
+
+  carrier-api:
+    extends:
+      file: compose.yaml
+      service: api
+    depends_on: !override
+      carrier-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://container_tracking:container_tracking@carrier-db:5432/container_tracking?sslmode=disable
+      ORG_ID: carrier
+      ORG_DIRECTORY: /run/portline/directory.json
+      ORG_ADMIN_PASSWORD: ${ORG_CARRIER_ADMIN_PASSWORD:?set the carrier admin password}
+      ORG_REPORT_KEY_ID: demo
+      ORG_REPORT_SEED: ${ORG_CARRIER_REPORT_SEED:?set the carrier signing seed}
+    volumes:
+      - ${ORG_DIRECTORY_PATH:?set the shared directory path}:/run/portline/directory.json:ro,z
+
+  carrier-db:
+    extends:
+      file: compose.yaml
+      service: db
+    volumes:
+      - carrier-data:/var/lib/postgresql
+
+  carrier-web:
+    extends:
+      file: compose.yaml
+      service: web
+    environment:
+      VITE_API_PROXY_TARGET: http://carrier-api:8080
+    ports: !override
+      - "127.0.0.1:${CARRIER_WEB_PORT:-5174}:5173"
+    volumes:
+      - carrier-node-modules:/workspace/apps/web/node_modules
+
+volumes:
+  carrier-data:
+  carrier-node-modules:

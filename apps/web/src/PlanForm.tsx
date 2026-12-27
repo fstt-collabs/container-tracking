@@ -17,7 +17,8 @@ export function PlanForm({ access, equipmentId, facilities, ...controls }: Props
     <SaveForm {...controls} title={mode + ' trip'} submit={(f, signal) =>
       planLeg(access, equipmentId, field(f, 'dispatch'), {
         originId: field(f, 'origin'), destinationId: field(f, 'destination'), mode,
-        loadState: field(f, 'loadState') || undefined, tripReference: field(f, 'trip') || undefined,
+         loadState: field(f, 'loadState') || undefined, tripReference: field(f, 'trip') || undefined,
+         sharedLegId: field(f, 'sharedLeg') || undefined,
       }, signal)}>
       <div className="pair">
         <label>Mode<NativeSelect value={mode} onChange={e => setMode(e.target.value)}>
@@ -32,7 +33,8 @@ export function PlanForm({ access, equipmentId, facilities, ...controls }: Props
         </label>)}
       </div>
       <label>Trip reference (optional)<Input name="trip" placeholder="Shared across legs"/></label>
-      <label>Dispatch reference (optional)<Input name="dispatch"/></label>
+     <label>Dispatch reference (optional)<Input name="dispatch"/></label>
+     {access.organization && <label>Shared leg ID (optional)<Input name="sharedLeg" placeholder="Leave blank for a new ID"/></label>}
     </SaveForm>
   </EntryForm>
 }

@@ -12,6 +12,7 @@ var (
 	ErrMissing       = errors.New("record not found")
 	ErrDuplicateGate = errors.New("gate already reported, correct the existing report")
 	ErrStaleReport   = errors.New("report already corrected, reload the latest version")
+	ErrSharedLeg     = errors.New("shared leg conflicts with an existing record")
 )
 
 type Actor struct {
@@ -39,6 +40,7 @@ type Plan struct {
 	Mode              string  `json:"mode"`
 	TripReference     *string `json:"tripReference"`
 	LoadState         string  `json:"loadState"`
+	SharedLegID       string  `json:"sharedLegId"`
 }
 
 type Movement struct {
@@ -53,6 +55,7 @@ type Movement struct {
 	DispatchReference *string   `json:"dispatchReference"`
 	TripReference     *string   `json:"tripReference,omitempty"`
 	LoadState         string    `json:"loadState,omitempty"`
+	SharedLegID       string    `json:"sharedLegId,omitempty"`
 	Status            string    `json:"status"`
 	Latest            *string   `json:"latestReportId"`
 	GateOut           *string   `json:"effectiveGateOutId"`

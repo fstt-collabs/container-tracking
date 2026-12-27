@@ -22,7 +22,10 @@ BEGIN
     END IF;
 END $$;
 ALTER TABLE movements ADD COLUMN IF NOT EXISTS trip_reference text,
-    ADD COLUMN IF NOT EXISTS load_state text NOT NULL DEFAULT '' CHECK (load_state IN ('', 'empty', 'loaded'));
+    ADD COLUMN IF NOT EXISTS load_state text NOT NULL DEFAULT '' CHECK (load_state IN ('', 'empty', 'loaded')),
+    ADD COLUMN IF NOT EXISTS shared_leg_id uuid;
+CREATE UNIQUE INDEX IF NOT EXISTS movements_shared_leg
+    ON movements (registry, equipment_id, registration_tx, shared_leg_id);
 CREATE INDEX IF NOT EXISTS movements_registration
     ON movements (registry, equipment_id, registration_tx, id);
 

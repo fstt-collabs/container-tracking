@@ -23,7 +23,7 @@ export async function planRoad(access: Access, equipmentId: string, reference: s
 }
 
 export async function planLeg(access: Access, equipmentId: string, reference: string,
-  route: { originId: string; destinationId: string; mode?: string; loadState?: string; tripReference?: string },
+  route: { originId: string; destinationId: string; mode?: string; loadState?: string; tripReference?: string; sharedLegId?: string },
   signal: AbortSignal, fetcher = fetch) {
   if (route.originId === route.destinationId) throw new Error('Choose two different facilities.')
   const result = await pilotRequest(access, '/movements', signal, {

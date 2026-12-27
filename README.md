@@ -111,6 +111,8 @@ Open [Containers](http://localhost:5173/containers) to register, search or inspe
 
 The timeline covers all trips. Use **Demo access** to include operational reports and enable role-specific reporting. Set `DEMO_SEAPORT_TOKEN` in addition to the five [pilot tokens](docs/movement-api.md) for the Sea Terminal. The selected trip controls the journey overview and reporting forms. Expand timeline entries to inspect sources, corrections and transactions. The app orders reports by occurrence time in UTC and groups undated chain entries by finalized block and log index. Shared links require the recipient's own credentials; exported JSON includes the loaded history and revisions, so keep it private.
 
+For separate organization logins and signed gate reports that can be exchanged between instances, run the [multi-organization demo](docs/multi-organization-demo.md).
+
 Run the frontend by itself from the repository root with:
 
 ```sh

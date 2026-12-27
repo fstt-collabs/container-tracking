@@ -40,9 +40,8 @@ func (s *Store) Correct(ctx context.Context, actor Actor, active map[string]stri
 	return s.appendVersion(ctx, actor, active, id, "", c.Passage, &reason)
 }
 
-func (a Actor) canReport(kind, origin, destination string) bool {
-	if a.Role != "reporter" || facilityOrganizations[a.Facility] == "" ||
-		facilityOrganizations[a.Facility] != a.Organization {
+func (a Actor) canReport(kind, origin, destination string, owners map[string]string) bool {
+	if a.Role != "reporter" || owners[a.Facility] == "" || owners[a.Facility] != a.Organization {
 		return false
 	}
 	switch kind {
@@ -90,7 +89,7 @@ WHERE m.registry=$1 AND r.id=$2 FOR UPDATE OF r`, s.registry, target).Scan(&r.Mo
 	if current, ok := active[equipment]; !ok || current != registrationTx {
 		return Report{}, ErrMissing
 	}
-	if !actor.canReport(r.Kind, origin, destination) {
+	if !actor.canReport(r.Kind, origin, destination, s.owners) {
 		return Report{}, ErrForbidden
 	}
 

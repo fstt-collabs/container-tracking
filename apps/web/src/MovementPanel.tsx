@@ -12,12 +12,13 @@ import { Card } from './components/ui/card'
 import { Button } from './components/ui/button'
 import { NativeSelect } from './components/ui/native-select'
 import type { Journey } from './journey'
+import { SharedGateExport, SharedGateImport } from './SharedGateReports'
 
 const facilities = { DEPOT: 'north-depot', TERMINAL: 'rail-terminal', SUPERVISOR: 'rail-terminal', SEAPORT: 'sea-terminal' }
 export function MovementPanel({ equipmentId, journey, failure, reload, retired }: {
   equipmentId: string; journey?: Journey; failure: string; reload: () => void; retired: boolean
 }) {
-  const { session, open } = useDemo()
+  const { session, org, open } = useDemo()
   const [params, setParams] = useSearchParams()
   const [notice, setNotice] = useState('')
   const selectingSaved = useRef(false)
@@ -52,11 +53,14 @@ export function MovementPanel({ equipmentId, journey, failure, reload, retired }
   const trips = journey?.trips ?? []
   const { trip, error } = resolveTrip(trips, params)
   const role = session?.role
-  const site = role && role !== 'DISPATCH' && role !== 'OPS' ? facilities[role] : null
+  const account = session?.account
+  const dispatch = role === 'DISPATCH' || account?.role === 'dispatch'
+  const site = account ? account.facilityId : role && role !== 'DISPATCH' && role !== 'OPS' ? facilities[role] : null
   const gate = site === trip?.plan.origin.id ? 'gate_out' : site === trip?.plan.destination.id ? 'gate_in' : null
+  const sharePath = `/containers/${equipmentId}/shared-gates`
   return <Card id="reports"><section aria-label="Facility reports" className="reports">
     <h2><ClipboardList/>Facility reports</h2>
-    {!session ? <><p className="hint">Use demo access to see trips, milestones and reported checkpoints.</p>
+    {!session ? <><p className="hint">{org ? 'Sign in to see trips, milestones and reported checkpoints.' : 'Use demo access to see trips, milestones and reported checkpoints.'}</p>
       <Button variant="outline" onClick={open}>Access reports</Button></> :
       failure ? <><p role="alert">{failure}</p><Button onClick={reload}>Retry reports</Button></>
       : !journey ? <p role="status">Loading reports…</p> : <>
@@ -79,9 +83,18 @@ export function MovementPanel({ equipmentId, journey, failure, reload, retired }
         {error && <><p role="alert">{error}</p><Button onClick={() => chooseTrip('')}>Clear trip link</Button></>}
         {!trips.length && <p className="hint">No trips planned for this container.</p>}
         {!error && <div className="entries" key={trip?.plan.id}>
-          {role === 'DISPATCH' && !retired && <PlanForm access={session} equipmentId={equipmentId} facilities={journey.facilities} onSaved={saved} reload={reload}/>}
-          {trip && gate && <GateForm access={session} trip={trip} kind={gate} onSaved={saved} reload={reload}/>}
-          {role !== 'OPS' && <MilestoneForm access={session} equipmentId={equipmentId} reference={trip?.plan.tripReference} onSaved={saved} reload={reload}/>}
+           {dispatch && !retired && <PlanForm access={session} equipmentId={equipmentId} facilities={journey.facilities} onSaved={saved} reload={reload}/>}
+           {trip && gate && <GateForm access={session} trip={trip} kind={gate} onSaved={saved} reload={reload}/>}
+           {(dispatch || site) && <MilestoneForm access={session} equipmentId={equipmentId} reference={trip?.plan.tripReference} onSaved={saved} reload={reload}/>}
+           {account && (dispatch || account.role === 'admin') && <SharedGateImport access={session} path={sharePath} onSaved={saved} reload={reload}/>}
+           {account && trip?.plan.sharedLegId && <>
+             <p className="hint">Shared leg <code className="break-all">{trip.plan.sharedLegId}</code></p>
+             {(['gate_out', 'gate_in'] as const).map(kind => {
+               const report = (kind === 'gate_out' ? trip.departure : trip.arrival)[0]
+               return report?.organizationId === org?.id && (dispatch || account.role === 'admin' || gate === kind) &&
+                 <SharedGateExport key={`${kind}-${report.id}`} access={session} path={`${sharePath}/${trip.plan.id}/${kind}`} kind={kind}/>
+             })}
+           </>}
         </div>}
         {trip && <MovementHistory trip={trip}/>}
       </>}

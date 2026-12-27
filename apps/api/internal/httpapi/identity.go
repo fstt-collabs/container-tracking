@@ -29,10 +29,15 @@ func DemoIdentities(getenv func(string) string) (Identities, error) {
 }
 
 func (ids Identities) authenticate(r *http.Request) (movement.Actor, bool) {
-	scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
-	if !ok || !strings.EqualFold(scheme, "Bearer") || len(r.Header.Values("Authorization")) != 1 {
-		return movement.Actor{}, false
-	}
+	token := bearerToken(r)
 	actor, found := ids[token]
 	return actor, found
+}
+
+func bearerToken(r *http.Request) string {
+	scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") || len(r.Header.Values("Authorization")) != 1 {
+		return ""
+	}
+	return token
 }
