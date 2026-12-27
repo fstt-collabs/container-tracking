@@ -14,7 +14,7 @@ func TestGateAuthority(t *testing.T) {
 		{Actor{Role: "reporter", Facility: terminal.ID, Organization: "terminal-org"}, "gate_in", true},
 		{Actor{Role: "reporter", Facility: depot.ID, Organization: "terminal-org"}, "gate_in", false},
 	} {
-		if tc.actor.canReport(tc.kind, depot.ID, terminal.ID) != tc.allowed {
+		if tc.actor.canReport(tc.kind, depot.ID, terminal.ID, facilityOrganizations) != tc.allowed {
 			t.Errorf("unexpected gate authority for %+v", tc)
 		}
 	}

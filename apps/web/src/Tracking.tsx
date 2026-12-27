@@ -121,20 +121,22 @@ export function Tracking({ container, example, refresh }: {
 }) {
   const { session } = useDemo()
   const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<{ journey?: Journey; error: string }>({ error: '' })
+  const [loaded, setResult] = useState<{ key?: string; journey?: Journey; error: string }>({ error: '' })
   const [params] = useSearchParams()
   const sample = !!example
   const id = container.equipmentId
+  const key = `${id}:${session?.serial ?? ''}`
+  const result = session && loaded.key === key ? loaded : { error: '' }
   useEffect(() => {
     if (sample || !session) return
     const controller = new AbortController()
     loadJourney(session, id, controller.signal).then(journey => {
-      if (!controller.signal.aborted) setResult({ journey, error: '' })
+      if (!controller.signal.aborted) setResult({ key, journey, error: '' })
     }).catch(error => {
-      if (!controller.signal.aborted) setResult({ error: error.message })
+      if (!controller.signal.aborted) setResult({ key, error: error.message })
     })
     return () => controller.abort()
-  }, [id, session, sample, revision])
+  }, [id, key, session, sample, revision])
   function reload() { setResult({ error: '' }); setRevision(n => n + 1) }
   const journey = example ?? result.journey
   const trip = resolveTrip(journey?.trips ?? [], params).trip

@@ -13,6 +13,7 @@ import (
 	"container-tracking/api/internal/consensus"
 	"container-tracking/api/internal/httpapi"
 	"container-tracking/api/internal/movement"
+	"container-tracking/api/internal/organization"
 	"container-tracking/api/internal/registration"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -51,7 +52,28 @@ func main() {
 		log.Fatalf("initialize finality journal: %v", err)
 	}
 	var pilot *httpapi.Pilot
-	if os.Getenv("MOVEMENT_DEMO") == "true" {
+	if path := os.Getenv("ORG_DIRECTORY"); path != "" {
+		if os.Getenv("MOVEMENT_DEMO") == "true" {
+			log.Fatal("choose organization mode or MOVEMENT_DEMO, not both")
+		}
+		local, err := organization.Load(path, os.Getenv("ORG_ID"), os.Getenv("ORG_REPORT_KEY_ID"), os.Getenv("ORG_REPORT_SEED"))
+		if err != nil {
+			log.Fatalf("configure organization: %v", err)
+		}
+		ctx, cancel := context.WithTimeout(lifetime, 10*time.Second)
+		org, err := organization.Open(ctx, db, local, os.Getenv("ORG_ADMIN_PASSWORD"))
+		if err != nil {
+			cancel()
+			log.Fatalf("initialize organization: %v", err)
+		}
+		store, err := movement.Open(ctx, db, registry)
+		cancel()
+		if err != nil {
+			log.Fatalf("initialize movements: %v", err)
+		}
+		store.SetFacilities(local.Facilities, local.Owners)
+		pilot = &httpapi.Pilot{Store: store, Org: org}
+	} else if os.Getenv("MOVEMENT_DEMO") == "true" {
 		identities, err := httpapi.DemoIdentities(os.Getenv)
 		if err != nil {
 			log.Fatal(err)

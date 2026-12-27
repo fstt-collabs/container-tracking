@@ -1,6 +1,6 @@
 import type { Trip } from './checkpoints.ts'
 import type { CustodyHistoryView, CustodyHistoryEntry } from './custody-history-data.ts'
-import { facility, instant, record, validId, type Facility, type Report } from './movement-data.ts'
+import { facility, instant, record, validId, validSharedGate, type Facility, type Report, type SharedGate } from './movement-data.ts'
 import { loadTrips, pilotRequest, type Access } from './movement-api.ts'
 
 export const milestones = {
@@ -27,23 +27,26 @@ export function validOperation(o: unknown): o is Operation {
     && typeof o.organizationId === 'string' && (o.facilityId === undefined || typeof o.facilityId === 'string')
     && [o.tripReference, o.details, o.evidenceReference].every(v => v === null || typeof v === 'string')
 }
-export type Journey = { trips: Trip[]; operations: Operation[]; facilities: Facility[] }
+export type Journey = { trips: Trip[]; operations: Operation[]; facilities: Facility[]; sharedGates?: SharedGate[] }
 
 export async function loadJourney(access: Access, id: string, signal: AbortSignal): Promise<Journey> {
-  const [trips, ops, sites] = await Promise.all([
+  const [trips, ops, sites, shared] = await Promise.all([
     loadTrips(access, id, signal), pilotRequest(access, `/containers/${id}/operations`, signal),
     pilotRequest(access, '/facilities', signal),
+    access.organization ? pilotRequest(access, `/containers/${id}/shared-gates`, signal) : { reports: [] },
   ])
   if (!record(ops) || !Array.isArray(ops.operations) || !ops.operations.every(validOperation)
-    || !record(sites) || !Array.isArray(sites.facilities) || !sites.facilities.every(facility)) {
+    || !record(sites) || !Array.isArray(sites.facilities) || !sites.facilities.every(facility)
+    || !record(shared) || !Array.isArray(shared.reports) || !shared.reports.every(validSharedGate)) {
     throw new Error('Invalid milestone or facility data. Reload to try again.')
   }
-  return { trips, operations: ops.operations, facilities: sites.facilities }
+  return { trips, operations: ops.operations, facilities: sites.facilities, sharedGates: shared.reports }
 }
 
 export type Entry = {
   id: string; time?: string; title: string; subtitle: string; category: 'Movement' | 'Custody' | 'Operations'
   trip?: Trip; versions?: Report[]; event?: CustodyHistoryEntry; operation?: Operation
+  sharedGate?: SharedGate
 }
 export function trace(container: CustodyHistoryView, journey?: Journey): Entry[] {
   const rows: Entry[] = container.history.map(event => ({
@@ -74,6 +77,16 @@ export function trace(container: CustodyHistoryView, journey?: Journey): Entry[]
     rows.push({
       id: 'op-' + operation.id, time: operation.occurredAt, category: 'Operations', operation,
       title: milestones[operation.kind], subtitle: site?.name ?? operation.organizationId,
+    })
+  }
+  for (const sharedGate of journey?.sharedGates ?? []) {
+    const { report } = sharedGate
+    const site = journey?.facilities.find(f => f.id === report.facilityId)
+    rows.push({
+      id: `shared-${report.sharedLegId}-${report.kind}`, time: report.versions.at(-1)!.occurredAt,
+      category: 'Movement', sharedGate,
+      title: report.kind === 'gate_out' ? 'Partner gate-out reported' : 'Partner gate-in reported',
+      subtitle: `${site?.name ?? report.facilityId} · ${report.organizationId}`,
     })
   }
   // Chain events with no wall clock stay in their own block-ordered group.

@@ -1,4 +1,19 @@
 export type Gate = 'gate_in' | 'gate_out'
+export type SharedGate = {
+  report: {
+    sharedLegId: string; organizationId: string; facilityId: string; originId: string; destinationId: string
+    kind: Gate; keyId: string; versions: { id: string; corrects?: string; occurredAt: string; recordedAt: string }[]
+  }
+  signature: string
+}
+
+export function validSharedGate(value: unknown): value is SharedGate {
+  if (!record(value) || typeof value.signature !== 'string' || !record(value.report)) return false
+  const r = value.report
+  return [r.sharedLegId, r.organizationId, r.facilityId, r.originId, r.destinationId, r.keyId].every(v => typeof v === 'string' && v !== '')
+    && (r.kind === 'gate_in' || r.kind === 'gate_out') && Array.isArray(r.versions) && r.versions.length > 0
+    && r.versions.every(v => record(v) && validId(v.id) && instant(v.occurredAt) && instant(v.recordedAt))
+}
 export type Report = {
   id: string
   movementId: string
@@ -25,6 +40,7 @@ export type Movement = {
   plannedAt: string
   dispatchReference: string | null
   tripReference?: string
+  sharedLegId?: string
   loadState?: 'empty' | 'loaded'
   status: 'planned' | 'awaiting_gate_in' | 'gate_in_reported'
   latestReportId: string | null
@@ -76,6 +92,7 @@ export function validMovement(m: unknown, equipment: string): m is Movement {
     && text(m.plannedBy) && text(m.planningOrganizationId)
     && (m.dispatchReference === null || text(m.dispatchReference))
     && (m.tripReference === undefined || text(m.tripReference))
+    && (m.sharedLegId === undefined || text(m.sharedLegId))
     && (m.loadState === undefined || m.loadState === 'loaded' || m.loadState === 'empty')
     && (m.status === 'planned' || m.status === 'awaiting_gate_in' || m.status === 'gate_in_reported')
     && [m.latestReportId, m.effectiveGateInId, m.effectiveGateOutId].every(id => id === null || validId(id))

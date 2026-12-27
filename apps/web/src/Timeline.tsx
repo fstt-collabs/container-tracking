@@ -17,6 +17,7 @@ export const transport = { sea: Ship, rail: TrainFront, road: Truck }
 
 function marker(row: Entry) {
   if (row.event) return ['acceptance', 'proposal'].includes(row.event.type) ? Handshake : ShieldCheck
+  if (row.sharedGate) return MapPin
   if (row.trip) return row.versions?.[0]?.kind === 'gate_in' ? MapPin : transport[row.trip.plan.mode]
   if (row.operation?.kind === 'inspected') return ClipboardCheck
   if (row.operation?.kind.includes('maintenance')) return Wrench
@@ -25,6 +26,21 @@ function marker(row: Entry) {
 
 function Evidence({ row }: { row: Entry }) {
   const { operation: op, event, trip, versions } = row
+  if (row.sharedGate) {
+    const { report, signature } = row.sharedGate
+    return <>
+      <dl className="source">
+        <dt>Attested by</dt><dd>{report.organizationId} · key {report.keyId}</dd>
+        <dt>Shared leg</dt><dd><code>{report.sharedLegId}</code></dd>
+        <dt>Route</dt><dd>{report.originId} → {report.destinationId}</dd>
+        <dt>Signature</dt><dd><code>{signature}</code></dd>
+      </dl>
+      <ul className="grid gap-1 pt-2">
+        {[...report.versions].reverse().map(version => <li key={version.id}>{version.corrects ? `Correction to #${version.corrects}` : 'Original report'}:
+          {' '}{displayTime(version.occurredAt)} (recorded {displayTime(version.recordedAt)})</li>)}
+      </ul>
+    </>
+  }
   if (event) return <dl className="source">
     <dt>Block</dt><dd>#{event.blockNumber} · Log {event.logIndex}</dd>
     {event.party && event.type !== 'pickup-revoked' && <><dt>Party</dt><dd><code>{event.party}</code></dd></>}
@@ -67,7 +83,8 @@ function TimelineRow({ row, latest, sample }: { row: Entry; latest: boolean; sam
         <span className="event-title">{title}
           {latest && <Badge className="latest">Latest</Badge>}
           {row.event && <Badge className="finalized"><BadgeCheck/>Finalized</Badge>}
-          {(row.versions?.length ?? 0) > 1 && <Badge variant="secondary">Corrected</Badge>}
+          {row.sharedGate && <Badge variant="secondary"><BadgeCheck/>Verified signature</Badge>}
+          {(row.versions?.length ?? row.sharedGate?.report.versions.length ?? 0) > 1 && <Badge variant="secondary">Corrected</Badge>}
         </span>
         <span className="event-desc">{row.event ? <Link2/> : <MapPin/>}
           <span>{detail}{!sample && row.trip && ` · #${row.trip.plan.id}`}
@@ -113,7 +130,7 @@ export function Timeline({ entries, sample, access }: {
       </TabsList>
     <TabsContent value={category} key={category}>
     {category !== 'Custody' && access === 'restricted' && <div className="timeline-access">
-      <span>Use demo access to include movements and milestones.</span>
+      <span>Sign in or use demo access to include movements and milestones.</span>
       <Button size="sm" variant="outline" onClick={open}>Access reports</Button>
     </div>}
     {category !== 'Custody' && access === 'loading' && <Skeleton className="mt-4 h-14" aria-label="Loading reports"/>}

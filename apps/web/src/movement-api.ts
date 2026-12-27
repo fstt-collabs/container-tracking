@@ -1,7 +1,7 @@
 import { containerNumber, record, validEquipment } from './movement-data.ts'
 import { parseTrips } from './checkpoints.ts'
 
-export type Access = { token: string; expire: () => void }
+export type Access = { token: string; expire: () => void; organization?: boolean }
 export class PilotError extends Error {
   code: string
   constructor(code: string, message: string) {
@@ -14,11 +14,12 @@ const conflicts: Record<string, string> = {
   duplicate_gate: 'Already reported. Reload the trip and inspect the existing report.',
   stale_report: 'Someone corrected this report. Reload and review the new version.',
   ambiguous: 'Several registrations match. Confirm the equipment ID with dispatch.',
+  shared_leg_conflict: 'This shared leg conflicts with a record already on this server.',
 }
 
 export async function pilotRequest(access: Access, path: string, signal: AbortSignal,
   body?: object, fetcher = fetch): Promise<unknown> {
-  if (!/^\/(facilities|containers\/search\?number=[^#&]+|containers\/0x[\da-f]{64}\/(movements|operations)|movements(?:\/[1-9]\d*\/reports)?|reports\/[1-9]\d*\/corrections)$/i.test(path)) {
+  if (!/^\/(facilities|containers\/search\?number=[^#&]+|containers\/0x[\da-f]{64}\/(movements|operations|shared-gates(?:\/[1-9]\d*\/gate_(?:in|out))?)|movements(?:\/[1-9]\d*\/reports)?|reports\/[1-9]\d*\/corrections)$/i.test(path)) {
     throw new Error('Invalid movement request.')
   }
   let response: Response
@@ -34,13 +35,13 @@ export async function pilotRequest(access: Access, path: string, signal: AbortSi
   }
   if (response.status === 401) {
     if (!signal.aborted) access.expire()
-    throw new PilotError('unauthorized', 'Check your demo token.')
+    throw new PilotError('unauthorized', access.organization ? 'Sign in again to access reports.' : 'Check your demo token.')
   }
   const data: unknown = await response.json().catch(() => null)
   if (response.status === (body ? 201 : 200)) return data
   const code = record(data) && typeof data.code === 'string' ? data.code : ''
   if (response.status === 409 && code === 'retired') throw new PilotError(code, 'Retired containers cannot start a new trip.')
-  if (body && response.status === 409 && !['duplicate_gate', 'stale_report'].includes(code)) {
+  if (body && response.status === 409 && !Object.hasOwn(conflicts, code)) {
     throw new PilotError('conflict', 'Conflict. Reload and review the trip before trying again.')
   }
   if (body && ![400, 403, 404, 409, 413].includes(response.status)) {
@@ -48,7 +49,8 @@ export async function pilotRequest(access: Access, path: string, signal: AbortSi
   }
   const errors: Record<number, string> = {
     400: 'Check the required fields, references and time.',
-    403: 'This credential cannot perform that action. Check your role and facility.',
+    403: path.includes('/shared-gates') ? 'The signer, facility or account is not authorized for this report.'
+      : 'This credential cannot perform that action. Check your role and facility.',
     404: code !== 'missing' ? 'Check whether the movement demo is enabled.'
       : path.startsWith('/containers/search?') ? 'No registered container matches that number.' : 'This record is no longer available.',
     409: Object.hasOwn(conflicts, code) ? conflicts[code] : 'Conflict. Reload before continuing.',

@@ -13,12 +13,14 @@ import (
 	"time"
 
 	"container-tracking/api/internal/movement"
+	"container-tracking/api/internal/organization"
 	"container-tracking/api/internal/registration"
 )
 
 type Pilot struct {
 	Store      *movement.Store
 	Identities Identities
+	Org        *organization.Store
 }
 
 type pilotRequest struct {
@@ -39,18 +41,27 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 		router.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "no-store")
+			ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+			defer cancel()
 			actor, ok := p.Identities.authenticate(r)
+			if p.Org != nil {
+				account, err := p.Org.Account(ctx, bearerToken(r))
+				if err != nil && !errors.Is(err, organization.ErrCredentials) {
+					pilotError(w, 503, "unavailable", "Cannot verify the session.")
+					return
+				}
+				ok = err == nil
+				actor = movement.Actor{ID: account.Username, Organization: p.Org.ID, Facility: account.Facility, Role: account.Role}
+			}
 			if !ok {
 				w.Header().Set("WWW-Authenticate", "Bearer")
-				pilotError(w, 401, "unauthorized", "Provide a demo credential.")
+				pilotError(w, 401, "unauthorized", "Provide a valid credential.")
 				return
 			}
 			if !isHexWord(registry, 20) {
 				pilotError(w, 503, "unavailable", "Registry unavailable.")
 				return
 			}
-			ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
-			defer cancel()
 			a.mu.Lock()
 			_, containers, err := a.refreshRegistrations(ctx, registry, index)
 			a.mu.Unlock()
@@ -82,6 +93,8 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 				pilotError(w, 409, "duplicate_gate", err.Error())
 			case movement.ErrStaleReport:
 				pilotError(w, 409, "stale_report", err.Error())
+			case movement.ErrSharedLeg:
+				pilotError(w, 409, "shared_leg_conflict", err.Error())
 			case errAmbiguous:
 				pilotError(w, 409, "ambiguous", err.Error())
 			case errRetired:
@@ -98,10 +111,16 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 	handle("POST /api/movements/{id}/reports", p.report)
 	handle("POST /api/reports/{id}/corrections", p.correct)
 	handle("GET /api/facilities", func(_ *http.Request, _ pilotRequest) (any, error) {
-		return map[string][]movement.Facility{"facilities": movement.Facilities()}, nil
+		return map[string][]movement.Facility{"facilities": p.Store.Facilities()}, nil
 	})
 	handle("GET /api/containers/{equipmentId}/operations", p.listOperations)
 	handle("POST /api/containers/{equipmentId}/operations", p.recordOperation)
+	if p.Org != nil {
+		p.orgRoutes(router)
+		handle("GET /api/containers/{equipmentId}/shared-gates", p.sharedGates)
+		handle("POST /api/containers/{equipmentId}/shared-gates", p.importGate)
+		handle("GET /api/containers/{equipmentId}/shared-gates/{id}/{kind}", p.exportGate)
+	}
 }
 
 var errAmbiguous = errors.New("multiple registrations match this number")
