@@ -1,6 +1,6 @@
 # Container Tracking
 
-Local development scaffold for tracking reusable logistics containers across their full life cycle. See [Project scope](docs/scope.md) for the workflows and the division between the contract and off-chain data.
+Portline tracks reusable shipping containers across trips. See [Project scope](docs/scope.md) for the workflows and the division between the contract and off-chain data.
 
 ## Run the stack
 
@@ -11,7 +11,7 @@ docker compose up -d --wait
 # Or: just up
 ```
 
-Open [localhost:5173](http://localhost:5173). The app should show `Connected to chain 31337 and PostgreSQL`. The same status is available at `/api/health` through Vite's proxy. Anvil RPC is available at `http://127.0.0.1:8545`; both published ports bind to loopback.
+Open [localhost:5173](http://localhost:5173). The footer shows connection status. The same status is available at `/api/health` through Vite's proxy. Anvil RPC is available at `http://127.0.0.1:8545`; both published ports bind to loopback.
 
 Copy `.env.example` to `.env` only if you need to change a port or match your Linux user's UID and GID. Set `HOST_UID` and `HOST_GID` to the output of `id -u` and `id -g` before the first start if they differ from the defaults.
 
@@ -105,7 +105,11 @@ The test uses a temporary PostgreSQL schema and a controlled JSON-RPC server.
 
 ## Frontend routes
 
-The frontend uses React Router in framework mode with SPA rendering. Route definitions live in `apps/web/app/routes.ts`; the root layout and shared service status live in `apps/web/app/root.tsx`. The `/` route redirects to `/containers`, whose route module renders the existing finalized registration screen. The Go API remains available through Vite's `/api` proxy.
+The React Router SPA uses shadcn/ui and Tailwind CSS. `/` opens the registry when it has registrations. With an empty or unavailable registry, it shows a read-only [sample journey](http://localhost:5173/?example=1). The illustration uses Natural Earth public-domain boundaries. It does not represent GPS data. Sample entries never enter the registry or search results.
+
+Open [Containers](http://localhost:5173/containers) to register, search or inspect a real container. **Register container** and **Wallet actions** require an injected browser wallet connected to the local Anvil network (chain 31337). Use the deployer for registration. Review the request in your wallet, then wait for the matching finalized event.
+
+The timeline covers all trips. Use **Demo access** to include operational reports and enable role-specific reporting. Set `DEMO_SEAPORT_TOKEN` in addition to the five [pilot tokens](docs/movement-api.md) for the Sea Terminal. The selected trip controls the journey overview and reporting forms. Expand timeline entries to inspect sources, corrections and transactions. The app orders reports by occurrence time in UTC and groups undated chain entries by finalized block and log index. Shared links require the recipient's own credentials; exported JSON includes the loaded history and revisions, so keep it private.
 
 Run the frontend by itself from the repository root with:
 

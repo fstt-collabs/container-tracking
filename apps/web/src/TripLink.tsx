@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { tripPath } from './trip-link'
+import { Button } from './components/ui/button'
+import { Input } from './components/ui/input'
+import { Link2 } from 'lucide-react'
 
 export function TripLink({ equipmentId, id }: { equipmentId: string; id: string }) {
   const [status, setStatus] = useState<'ready' | 'copied' | 'manual'>('ready')
@@ -15,10 +18,10 @@ export function TripLink({ equipmentId, id }: { equipmentId: string; id: string 
   }
 
   return <div className="trip-link">
-    <button className="quiet" type="button" onClick={copy}>Copy trip link</button>
+    <Button variant="ghost" type="button" onClick={copy}><Link2/>Copy trip link</Button>
     {status === 'copied' && <span role="status">Link copied for trip #{id}</span>}
     {status === 'manual' && <label>Copy this trip link
-      <input type="text" readOnly value={url} onFocus={event => event.target.select()} />
+      <Input type="text" readOnly value={url} onFocus={event => event.target.select()} />
     </label>}
   </div>
 }

@@ -17,7 +17,7 @@ export function demoStack(signal) {
     MOVEMENT_DEMO: 'true',
     CONSENSUS_MODE: 'manual',
   }
-  for (const role of ['OPS', 'DISPATCH', 'DEPOT', 'TERMINAL', 'SUPERVISOR']) {
+  for (const role of ['OPS', 'DISPATCH', 'DEPOT', 'TERMINAL', 'SUPERVISOR', 'SEAPORT']) {
     env['DEMO_' + role + '_TOKEN'] = randomUUID()
   }
   const compose = (args, settings = {}) =>

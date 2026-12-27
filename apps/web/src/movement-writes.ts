@@ -19,8 +19,15 @@ function uncertain(): never {
 
 export async function planRoad(access: Access, equipmentId: string, reference: string,
   signal: AbortSignal, fetcher = fetch) {
+  return planLeg(access, equipmentId, reference, { originId: 'north-depot', destinationId: 'rail-terminal' }, signal, fetcher)
+}
+
+export async function planLeg(access: Access, equipmentId: string, reference: string,
+  route: { originId: string; destinationId: string; mode?: string; loadState?: string; tripReference?: string },
+  signal: AbortSignal, fetcher = fetch) {
+  if (route.originId === route.destinationId) throw new Error('Choose two different facilities.')
   const result = await pilotRequest(access, '/movements', signal, {
-    equipmentId, originId: 'north-depot', destinationId: 'rail-terminal',
+    equipmentId, ...route,
     dispatchReference: reference.trim() || undefined,
   }, fetcher)
   if (!validMovement(result, equipmentId) || result.status !== 'planned') uncertain()

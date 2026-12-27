@@ -18,7 +18,7 @@ const conflicts: Record<string, string> = {
 
 export async function pilotRequest(access: Access, path: string, signal: AbortSignal,
   body?: object, fetcher = fetch): Promise<unknown> {
-  if (!/^\/(containers\/search\?number=[^#&]+|containers\/0x[\da-f]{64}\/movements|movements(?:\/[1-9]\d*\/reports)?|reports\/[1-9]\d*\/corrections)$/i.test(path)) {
+  if (!/^\/(facilities|containers\/search\?number=[^#&]+|containers\/0x[\da-f]{64}\/(movements|operations)|movements(?:\/[1-9]\d*\/reports)?|reports\/[1-9]\d*\/corrections)$/i.test(path)) {
     throw new Error('Invalid movement request.')
   }
   let response: Response
@@ -39,6 +39,7 @@ export async function pilotRequest(access: Access, path: string, signal: AbortSi
   const data: unknown = await response.json().catch(() => null)
   if (response.status === (body ? 201 : 200)) return data
   const code = record(data) && typeof data.code === 'string' ? data.code : ''
+  if (response.status === 409 && code === 'retired') throw new PilotError(code, 'Retired containers cannot start a new trip.')
   if (body && response.status === 409 && !['duplicate_gate', 'stale_report'].includes(code)) {
     throw new PilotError('conflict', 'Conflict. Reload and review the trip before trying again.')
   }

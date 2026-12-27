@@ -18,7 +18,7 @@ export function findTrips(trips: Trip[], input: string, filter: TripFilter) {
   for (const { plan, arrival, departure } of trips) {
     if (filter !== 'all' && plan.status !== filter) continue
     if (!query || query === plan.id || query === '#' + plan.id ||
-        [plan.dispatchReference, plan.origin.name, plan.destination.name].some(matches)) {
+        [plan.dispatchReference, plan.tripReference ?? null, plan.mode, plan.origin.name, plan.destination.name].some(matches)) {
       results.push({ plan, evidence: null })
       continue
     }

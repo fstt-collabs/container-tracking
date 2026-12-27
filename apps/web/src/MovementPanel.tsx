@@ -1,109 +1,89 @@
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { useBlocker, useSearchParams } from 'react-router'
+import { ClipboardList, RefreshCw } from 'lucide-react'
 import { useDemo } from './DemoSession'
-import { loadTrips } from './movement-api'
-import { validEquipment } from './movement-data'
-import type { Trip } from './checkpoints'
 import { MovementHistory } from './MovementHistory'
-import { PlanForm } from './PlanForm'
+import { MilestoneForm, PlanForm } from './PlanForm'
 import { GateForm } from './GateForm'
 import { TripFinder } from './TripFinder'
 import { resolveTrip } from './trip-link'
 import { TripLink } from './TripLink'
+import { Card } from './components/ui/card'
+import { Button } from './components/ui/button'
+import { NativeSelect } from './components/ui/native-select'
+import type { Journey } from './journey'
 
-export function MovementPanel({ equipmentId }: { equipmentId: string }) {
+const facilities = { DEPOT: 'north-depot', TERMINAL: 'rail-terminal', SUPERVISOR: 'rail-terminal', SEAPORT: 'sea-terminal' }
+export function MovementPanel({ equipmentId, journey, failure, reload, retired }: {
+  equipmentId: string; journey?: Journey; failure: string; reload: () => void; retired: boolean
+}) {
   const { session, open } = useDemo()
-  if (!validEquipment(equipmentId)) return null
-  return <section className="panel" aria-labelledby="movement-heading">
-    <span className="eyebrow">Operations</span>
-    <h2 id="movement-heading">Facility reports</h2>
-    {session ? <Trips key={equipmentId + ':' + session.serial} equipmentId={equipmentId} session={session}/>
-      : <><p>Enter demo access to view planned trips and reported checkpoints.</p>
-        <button onClick={open}>Access reports</button></>}
-  </section>
-}
-
-type Session = NonNullable<ReturnType<typeof useDemo>['session']>
-
-function Trips({ equipmentId, session }: { equipmentId: string; session: Session }) {
   const [params, setParams] = useSearchParams()
-  function select(id: string) {
-    setParams(id ? { trip: id } : {}, { replace: true, preventScrollReset: true })
-  }
-  const [trips, setTrips] = useState<Trip[]>()
-  const [failure, setFailure] = useState('')
   const [notice, setNotice] = useState('')
-  const [refresh, setRefresh] = useState(0)
-
+  const selectingSaved = useRef(false)
+  const navigation = useBlocker(({ currentLocation, nextLocation }) => {
+    if (selectingSaved.current) return false
+    if (document.querySelector('[data-saving=true]')) return true
+    return currentLocation.pathname !== nextLocation.pathname &&
+      !!document.querySelector('[data-dirty=true]') && !window.confirm('Discard unsaved form changes?')
+  })
   useEffect(() => {
-    const controller = new AbortController()
-    loadTrips(session, equipmentId, controller.signal).then(result => {
-      if (controller.signal.aborted) return
-      setTrips(result)
-    }).catch(error => {
-      if (!controller.signal.aborted) setFailure(error.message)
-    })
-    return () => controller.abort()
-  }, [equipmentId, session, refresh])
-
-  function reload() {
-    setFailure('')
-    setTrips(undefined)
-    setRefresh(n => n + 1)
-  }
-
+    if (navigation.state === 'blocked') navigation.reset()
+  }, [navigation])
   function saved(id: string, message: string) {
-    select(id)
+    if (id) {
+      selectingSaved.current = true
+      try { setParams({ trip: id }, { replace: true, preventScrollReset: true }) }
+      finally { selectingSaved.current = false }
+    }
     setNotice(message)
     reload()
   }
-
   function canDiscard() {
-    if (document.querySelector('[data-saving="true"]')) {
-      window.alert('Wait for the save to finish before changing or refreshing the trip.')
-      return false
-    }
-    return !document.querySelector('[data-dirty="true"]') || window.confirm('Discard unsaved form changes?')
+    if (document.querySelector('[data-saving=true]')) return false
+    return !document.querySelector('[data-dirty=true]') || window.confirm('Discard unsaved form changes?')
   }
-
   function chooseTrip(id: string) {
     if (!canDiscard()) return false
     setNotice('')
-    select(id)
+    setParams(id ? { trip: id } : {}, { replace: true, preventScrollReset: true })
     return true
   }
-
-  if (failure) return <><p role="alert">{notice && notice + ' Refresh failed. '}{failure}</p><button onClick={reload}>Retry reports</button></>
-  if (!trips) return <p role="status">Loading reports…</p>
-
+  const trips = journey?.trips ?? []
   const { trip, error } = resolveTrip(trips, params)
-  const controls = { access: session, onSaved: saved, reload }
-  const gate = session.role === 'DEPOT' ? 'gate_out'
-    : session.role === 'TERMINAL' || session.role === 'SUPERVISOR' ? 'gate_in' : null
-  return <>
-    {notice && <p role="status">{notice}</p>}
-    <div className="tools">
-      {trips.length > 0 && <label>Road trip
-        <select value={trip?.plan.id ?? ''} onChange={event => chooseTrip(event.target.value)}>
-          {!trip && <option value="">Select another trip</option>}
-          {trips.map(({ plan }) => <option key={plan.id} value={plan.id}>
-            #{plan.id} · {plan.dispatchReference ?? plan.plannedAt.slice(0, 10)}
-          </option>)}
-        </select>
-      </label>}
-      {trips.length > 0 && <TripFinder trips={trips} currentId={trip?.plan.id} onSelect={chooseTrip}/>}
-      <button className="secondary" onClick={() => {
-        if (canDiscard()) { setNotice(''); reload() }
-      }}>Refresh reports</button>
-    </div>
-    {error && <>
-      <p role="alert">{error}</p>
-      <button className="secondary" onClick={() => chooseTrip('')}>Clear trip link</button>
-    </>}
-    {trip && <TripLink key={trip.plan.id} equipmentId={equipmentId} id={trip.plan.id}/>}
-    {!trips.length && <p>No road trips planned for this container.</p>}
-    {session.role === 'DISPATCH' && !error && <PlanForm key={trip?.plan.id} {...controls} equipmentId={equipmentId}/>}
-    {gate && trip && <GateForm key={'gate-' + trip.plan.id} {...controls} trip={trip} kind={gate}/>}
-    {trip && <MovementHistory key={'history-' + trip.plan.id} trip={trip}/>}
-  </>
+  const role = session?.role
+  const site = role && role !== 'DISPATCH' && role !== 'OPS' ? facilities[role] : null
+  const gate = site === trip?.plan.origin.id ? 'gate_out' : site === trip?.plan.destination.id ? 'gate_in' : null
+  return <Card id="reports"><section aria-label="Facility reports" className="reports">
+    <h2><ClipboardList/>Facility reports</h2>
+    {!session ? <><p className="hint">Use demo access to see trips, milestones and reported checkpoints.</p>
+      <Button variant="outline" onClick={open}>Access reports</Button></> :
+      failure ? <><p role="alert">{failure}</p><Button onClick={reload}>Retry reports</Button></>
+      : !journey ? <p role="status">Loading reports…</p> : <>
+        {notice && <p role="status">{notice}</p>}
+        <div className="tools">
+          {!!trips.length && <>
+            <NativeSelect aria-label={`${trip?.plan.mode === 'road' ? 'Road' : trip?.plan.mode ?? 'Choose'} trip`} value={trip?.plan.id ?? ''} onChange={e => chooseTrip(e.target.value)}>
+              {!trip && <option value="">Select another trip</option>}
+              {trips.map(({ plan }) => <option key={plan.id} value={plan.id}>
+                #{plan.id} · {plan.mode} · {plan.tripReference ?? plan.dispatchReference ?? plan.plannedAt.slice(0, 10)}
+              </option>)}
+            </NativeSelect>
+            <TripFinder trips={trips} currentId={trip?.plan.id} onSelect={chooseTrip}/>
+          </>}
+          <Button variant="outline" size="icon" aria-label="Refresh reports" onClick={() => {
+            if (canDiscard()) { setNotice(''); reload() }
+          }}><RefreshCw/></Button>
+          {trip && <TripLink key={trip.plan.id} equipmentId={equipmentId} id={trip.plan.id}/>}
+        </div>
+        {error && <><p role="alert">{error}</p><Button onClick={() => chooseTrip('')}>Clear trip link</Button></>}
+        {!trips.length && <p className="hint">No trips planned for this container.</p>}
+        {!error && <div className="entries" key={trip?.plan.id}>
+          {role === 'DISPATCH' && !retired && <PlanForm access={session} equipmentId={equipmentId} facilities={journey.facilities} onSaved={saved} reload={reload}/>}
+          {trip && gate && <GateForm access={session} trip={trip} kind={gate} onSaved={saved} reload={reload}/>}
+          {role !== 'OPS' && <MilestoneForm access={session} equipmentId={equipmentId} reference={trip?.plan.tripReference} onSaved={saved} reload={reload}/>}
+        </div>}
+        {trip && <MovementHistory trip={trip}/>}
+      </>}
+  </section></Card>
 }

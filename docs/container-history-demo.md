@@ -14,10 +14,11 @@ For a disposable environment that runs the walkthrough automatically, see [Verif
 | Role | Host .env key | Task |
 | --- | --- | --- |
 | Operations | DEMO_OPS_TOKEN | Search and inspect history |
-| Dispatcher | DEMO_DISPATCH_TOKEN | Plan a road trip |
-| North Depot | DEMO_DEPOT_TOKEN | Report or correct gate-out |
-| Rail Terminal | DEMO_TERMINAL_TOKEN | Report or correct gate-in |
+| Dispatcher | DEMO_DISPATCH_TOKEN | Plan road, rail or sea legs |
+| North Depot | DEMO_DEPOT_TOKEN | Report or correct depot gates |
+| Rail Terminal | DEMO_TERMINAL_TOKEN | Report or correct rail terminal gates |
 | Terminal supervisor | DEMO_SUPERVISOR_TOKEN | Report or correct gate-in as another terminal operator |
+| Sea Terminal | DEMO_SEAPORT_TOKEN | Report or correct sea terminal gates (optional) |
 
 ## Walkthrough
 
@@ -27,7 +28,13 @@ For a disposable environment that runs the walkthrough automatically, see [Verif
 4. Switch to **Rail Terminal**. Report gate-in for the same trip at 09:14 on the same date with offset +01:00 and evidence TRM-022-IN. The effective checkpoint should now be Rail Terminal at 08:14 UTC, with a separate actual server entry time.
 5. Switch to **Terminal supervisor**. Expand **Correct gate-in**. The existing time is prefilled in UTC. Change it to 08:12 UTC, keeping +00:00, or enter 09:12 with +01:00. Supply a reason such as “Checked gate receipt” and save.
 6. As **Operations**, expand **View original and revisions**. Confirm the original 08:14 UTC entry by terminal-1 and effective 08:12 UTC revision by terminal-2, both entry times, the source, evidence and reason. Refresh custody and compare with step 1. The reporting steps must leave finalized custody untouched.
-7. Open the copied link in a fresh tab. Re-enter demo access, select the same trip ID, and confirm the correction persists. Check another trip if present. Only reports for the selected trip should appear. If a terminal report was entered before a depot report, the terminal stays the latest checkpoint.
+7. Open the copied link in a fresh tab. Re-enter demo access, select the same trip ID, and confirm the correction persists. The timeline includes all trips. **Facility reports** and **Journey overview** use the selected leg. If a terminal report was entered before a depot report, the terminal stays the latest checkpoint for that leg.
+
+## Extend the journey
+
+As **Dispatcher**, choose another mode in the plan form. Set the previous destination as the origin, choose a different destination and specify the load state. Reuse the trip reference to group related legs. Each leg gets its own ID. Origin reporters can record gate-out and destination reporters can record gate-in. Use **Record milestone** for inspections, empty returns, maintenance and other operations. The trip reference is optional for milestones that occur between trips.
+
+Press `/` to search finalized registrations by number or equipment ID. Choose a result with the arrow keys and Enter. Use the timeline tabs to filter events and expand an entry to see its source. The **Newest first** button reverses the ordering within each history. The chain provides block and log positions; reported milestones have UTC times.
 
 ## Find a trip by reference
 
@@ -41,7 +48,7 @@ If the trip is missing or the link has conflicting IDs, no reporting form appear
 
 ## Recovery checks
 
-- Use a missing number, then correct the input and retry. A disabled demo or missing credential needs setup before lookup.
+- Use a missing number, then correct the input and retry. Public registration search works without demo access. Facility reporting requires the demo and a valid token.
 - In two tabs open the same effective terminal report for correction. Save one. Submitting the older version from the other tab should require reloading and reviewing the newer entry.
 - If a save times out, reload reports before submitting again. If the write succeeded and refresh failed, retry the read only.
 - Use browser request blocking for the movement URL only. Confirm custody remains visible. Unblock and retry. Repeat with the exact custody detail URL while leaving the movement URL available.

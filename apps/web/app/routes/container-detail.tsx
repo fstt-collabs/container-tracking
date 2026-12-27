@@ -1,44 +1,38 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { CustodyHistory } from '../../src/CustodyHistory'
-import { MovementPanel } from '../../src/MovementPanel'
-import { containerNumber } from '../../src/movement-data'
+import { Tracking } from '../../src/Tracking'
+import { useDemo } from '../../src/DemoSession'
 import { loadCustodyHistory, type CustodyHistoryLoadResult } from '../../src/load-custody-history'
+import { Button } from '../../src/components/ui/button'
+import { Skeleton } from '../../src/components/ui/skeleton'
 
 export default function ContainerDetailRoute() {
   const { equipmentId = '' } = useParams()
-  const [refresh, setRefresh] = useState(0)
-  const [result, setResult] = useState<{ equipmentId: string; state:
-    | { status: 'loading' }
-    | CustodyHistoryLoadResult
-  }>({ equipmentId, state: { status: 'loading' } })
+  return <Detail key={equipmentId} id={equipmentId}/>
+}
 
+function Detail({ id }: { id: string }) {
+  const { session } = useDemo()
+  const [revision, setRevision] = useState(0)
+  const [state, setState] = useState<CustodyHistoryLoadResult>()
   useEffect(() => {
     const controller = new AbortController()
-    setResult({ equipmentId, state: { status: 'loading' } })
-    async function load() {
-      const state = await loadCustodyHistory(equipmentId, controller.signal)
-      if (!controller.signal.aborted) setResult({ equipmentId, state })
-    }
-    void load()
+    loadCustodyHistory(id, controller.signal).then(next => {
+      if (!controller.signal.aborted) setState(next)
+    })
     return () => controller.abort()
-  }, [equipmentId, refresh])
-
-  const state = result.equipmentId === equipmentId ? result.state : { status: 'loading' as const }
-  return <>
-    <Link className="back" to="/containers">← Back to containers</Link>
-    <div className="detail-title">
-      <span className="eyebrow">Container history</span>
-      <h2>{containerNumber(equipmentId) ?? 'Equipment detail'}</h2>
-      <code>{equipmentId}</code>
-    </div>
-    <div className="columns">
-      <MovementPanel equipmentId={equipmentId} />
-      <div className="panel chain">
-        <span className="eyebrow">Blockchain</span>
-        <CustodyHistory state={state} />
-        {state.status !== 'loading' && <button className="secondary" onClick={() => setRefresh(n => n + 1)}>Refresh custody</button>}
-      </div>
-    </div>
-  </>
+  }, [id, revision])
+  function refresh() {
+    if (document.querySelector('[data-saving=true]') ||
+      (document.querySelector('[data-dirty=true]') && !window.confirm('Discard unsaved changes?'))) return
+    setState(undefined)
+    setRevision(n => n + 1)
+  }
+  if (!state) return <Skeleton className="h-64 mt-8" aria-label="Loading container"/>
+  if (state.status !== 'ready') return <div className="grid justify-items-start gap-4 py-12">
+    <h1>{state.status === 'not-found' ? 'Container not found' : 'Could not load custody history'}</h1>
+    {state.status === 'failure' && <><p role="alert">{state.message}</p><Button onClick={refresh}>Try again</Button></>}
+    <Link to="/containers">Back to containers</Link>
+  </div>
+  return <Tracking key={session?.serial ?? 'public'} container={state.container} refresh={refresh}/>
 }

@@ -13,7 +13,7 @@ export type Report = {
   reason: string | null
 }
 
-type Facility = { id: string; name: string }
+export type Facility = { id: string; name: string }
 export type Movement = {
   id: string
   equipmentId: string
@@ -24,6 +24,8 @@ export type Movement = {
   planningOrganizationId: string
   plannedAt: string
   dispatchReference: string | null
+  tripReference?: string
+  loadState?: 'empty' | 'loaded'
   status: 'planned' | 'awaiting_gate_in' | 'gate_in_reported'
   latestReportId: string | null
   effectiveGateInId: string | null
@@ -47,12 +49,12 @@ export function validEquipment(id: unknown): id is string {
   return text(id) && /^0x[0-9a-f]{64}$/i.test(id)
 }
 
-function instant(value: unknown) {
+export function instant(value: unknown): value is string {
   return text(value) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)
     && Number.isFinite(Date.parse(value))
 }
 
-function facility(value: unknown): value is Facility {
+export function facility(value: unknown): value is Facility {
   return record(value) && text(value.id) && text(value.name)
 }
 
@@ -73,6 +75,8 @@ export function validMovement(m: unknown, equipment: string): m is Movement {
     && m.origin.id !== m.destination.id && instant(m.plannedAt)
     && text(m.plannedBy) && text(m.planningOrganizationId)
     && (m.dispatchReference === null || text(m.dispatchReference))
+    && (m.tripReference === undefined || text(m.tripReference))
+    && (m.loadState === undefined || m.loadState === 'loaded' || m.loadState === 'empty')
     && (m.status === 'planned' || m.status === 'awaiting_gate_in' || m.status === 'gate_in_reported')
     && [m.latestReportId, m.effectiveGateInId, m.effectiveGateOutId].every(id => id === null || validId(id))
     && Array.isArray(m.reports) && m.reports.every(validReport)
