@@ -9,12 +9,14 @@ const exampleEnv = fileURLToPath(new URL('../../../.env.example', import.meta.ur
 export function demoStack(signal, { extraCompose, overrides } = {}) {
   const project = 'traceability-e2e-' + randomUUID().slice(0, 12)
   const options = ['compose', '--project-name', project, '--file', composeFile, '--env-file', exampleEnv]
-  if (extraCompose) options.push('--file', extraCompose)
+  for (const file of [extraCompose].flat().filter(Boolean)) options.push('--file', file)
   const env = {
     ...process.env,
     WEB_PORT: '0',
     RPC_PORT: '0',
     CONTAINER_REGISTRY_ADDRESS: '',
+    LOGISTICS_CREDITS_ADDRESS: '',
+    CONSENSUS_SEED_PORTS: '',
     MOVEMENT_DEMO: 'true',
     CONSENSUS_MODE: 'manual',
     ...overrides,

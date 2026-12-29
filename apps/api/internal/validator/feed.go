@@ -34,6 +34,15 @@ func NewFeed(network *Network, endpoint string, client *http.Client) (*Feed, err
 
 func (f *Feed) Registry() string { return f.network.registry }
 
+// Thresholds exposes the same fixed-roster policy used to verify certificates.
+func (f *Feed) Thresholds() map[consensus.Mode]int {
+	return map[consensus.Mode]int{
+		consensus.Routine:  f.network.quorum(consensus.Routine),
+		consensus.Transfer: f.network.quorum(consensus.Transfer),
+		consensus.Critical: f.network.quorum(consensus.Critical),
+	}
+}
+
 func (f *Feed) Start(ctx context.Context, rpc chainrpc.Client) (consensus.Block, consensus.Block, error) {
 	return f.network.Start(ctx, rpc)
 }

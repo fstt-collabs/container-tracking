@@ -40,7 +40,7 @@ export function Containers() {
   }, [refresh])
   return <>
     <div className="page-heading">
-      <Freight/><div className="grow"><h1>Containers</h1><p className="hint">Finalized registrations</p></div>
+      <Freight/><div className="grow"><h1>Containers</h1><Link className="text-sm text-primary" to="/dashboard">Operations dashboard →</Link></div>
       <WalletActions onFinalized={id => void navigate('/containers/' + id)}/>
     </div>
     <Card className="registry">

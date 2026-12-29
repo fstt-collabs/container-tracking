@@ -10,7 +10,7 @@ const registryEvents = {
   'setHold(bytes32,bool)': 'LifecycleChanged(bytes32,uint8,address)',
 }
 
-export async function deployRegistry(compose) {
+export async function deployRegistry(compose, contract = 'ContainerRegistry') {
   const runCast = args => compose(
     ['exec', '-T', 'chain', 'cast', ...args], { capture: true },
   )
@@ -23,7 +23,7 @@ export async function deployRegistry(compose) {
   const deployment = JSON.parse(await compose([
     'run', '--rm', '--no-deps', '-T', '--entrypoint', 'forge',
     '--volume', contracts + ':/registry:ro', 'chain',
-    'create', 'src/ContainerRegistry.sol:ContainerRegistry', '--root', '/registry',
+    'create', `src/${contract}.sol:${contract}`, '--root', '/registry',
     '--out', '/tmp/registry-out', '--cache-path', '/tmp/registry-cache',
     '--rpc-url', 'http://chain:8545', '--from', registrar, '--unlocked', '--broadcast', '--json',
   ], { capture: true }))

@@ -11,6 +11,7 @@ import { displayTime } from './movement-data'
 import { GateHistory } from './ReportVersions'
 import { useDemo } from './DemoSession'
 import { Skeleton } from './components/ui/skeleton'
+import { EvidenceHash } from './EvidenceHash'
 
 const date = new Intl.DateTimeFormat('en-GB', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 export const transport = { sea: Ship, rail: TrainFront, road: Truck }
@@ -44,6 +45,9 @@ function Evidence({ row }: { row: Entry }) {
   if (event) return <dl className="source">
     <dt>Block</dt><dd>#{event.blockNumber} · Log {event.logIndex}</dd>
     {event.party && event.type !== 'pickup-revoked' && <><dt>Party</dt><dd><code>{event.party}</code></dd></>}
+    {event.port && <><dt>Port cycle</dt><dd>{event.port.cycle}</dd>
+      {event.port.caseId && <><dt>Case</dt><dd>{event.port.caseId}</dd></>}
+      <dt>Evidence SHA-256</dt><dd><code>{event.port.evidence}</code><EvidenceHash expected={event.port.evidence}/></dd></>}
     <dt>Transaction</dt><dd><code>{event.transactionHash}</code></dd>
   </dl>
   if (op) return <dl className="source">

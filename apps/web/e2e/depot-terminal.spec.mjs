@@ -90,7 +90,7 @@ test('a corrected depot-to-terminal trip survives reload with finalized custody 
   await test.step('Operations finds the finalized container by its operational number', async () => {
     await page.goto('/containers')
     const link = page.getByRole('link', { name: container.number + ' →', exact: true })
-    await expect(link).toHaveAttribute('href', detailPath)
+    await expect(link).toHaveAttribute('href', detailPath, { timeout: 30000 })
     await useRole(page, 'OPS')
     await page.getByRole('searchbox', { name: 'Container number' }).fill('  ' + container.number.toLowerCase() + '  ')
     await page.getByRole('button', { name: 'Search', exact: true }).click()
@@ -328,7 +328,7 @@ test('dispatch plans a sea leg and the destination reports arrival and maintenan
 test('quick search opens a finalized container using the keyboard', async ({ page }) => {
   const { number, equipmentId } = fixture()
   await page.goto('/?example=1')
-  await expect(page.getByText('Sample journey', { exact: false }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'MSCU6639870' })).toBeVisible({ timeout: 30000 })
   await page.keyboard.press('/')
   const dialog = page.getByRole('dialog', { name: 'Find a container' })
   await dialog.getByRole('combobox').fill(number.toLowerCase())

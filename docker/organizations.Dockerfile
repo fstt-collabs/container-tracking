@@ -13,6 +13,17 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     go build -trimpath -o /out/portline-api .
 
+FROM api-build AS validator-build
+COPY apps/api/cmd/portline-validator/ ./cmd/portline-validator/
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath -o /out/portline-validator ./cmd/portline-validator
+
+FROM alpine:3.24 AS demo-validator
+COPY --from=validator-build /out/portline-validator /usr/local/bin/portline-validator
+USER 65534:65534
+CMD ["portline-validator", "run", "-config", "/config/node.json"]
+
 FROM alpine:3.24 AS organization-api
 COPY --from=api-build /out/portline-api /usr/local/bin/portline-api
 USER 65534:65534

@@ -138,6 +138,7 @@ func TestRegistrationProjection(t *testing.T) {
 			proposedTopic := "0xe956e5026423c7bbb0d1ee11a719bec3d8f55cf02707258376a5b91de51df1ab"
 			acceptedTopic := "0x393edab35d9add7927ed83027d20df9dcd1b42e871f958fe1474f043bda8ae8d"
 			lifecycleTopic := "0xcd6b1deb1f4a005545566065e6def4371cc5828fb93a9c4f1e51014277efac2a"
+			portTopic := "0xc73c292b739ab0b08dcf6e92995df9784999dd192080904f44fabf22d7221e6c"
 
 			if filter.Address != address ||
 				filter.FromBlock != "0x0" ||
@@ -150,7 +151,7 @@ func TestRegistrationProjection(t *testing.T) {
 
 			if topic != registeredTopic &&
 				topic != proposedTopic &&
-				topic != acceptedTopic && topic != lifecycleTopic {
+				topic != acceptedTopic && topic != lifecycleTopic && topic != portTopic {
 				http.Error(w, "unknown event topic", http.StatusBadRequest)
 				return
 			}

@@ -86,6 +86,15 @@ func (c Client) ChainID(ctx context.Context) (uint64, error) {
 	return quantity(value)
 }
 
+func (c Client) CallAt(ctx context.Context, address, data, blockHash string) (string, error) {
+	var result string
+	err := c.call(ctx, "eth_call", []any{
+		map[string]string{"to": address, "data": data},
+		map[string]any{"blockHash": blockHash, "requireCanonical": true},
+	}, &result)
+	return result, err
+}
+
 func (c Client) header(ctx context.Context, tag string) (*consensus.Block, error) {
 	var header *struct {
 		Number, Hash, ParentHash string

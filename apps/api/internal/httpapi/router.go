@@ -27,6 +27,7 @@ func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(c
 	router.HandleFunc("GET /api/containers", finality.registrations(registry, index))
 	router.HandleFunc("GET /api/containers/{equipmentId}", finality.containerDetail(registry, index))
 	router.HandleFunc("POST /api/containers/{equipmentId}/transaction", prepareTransaction(registry))
+	router.HandleFunc("GET /api/containers/{equipmentId}/port/{cycle}/fees", finality.portFees(registry))
 	if worker != nil {
 		finality.journal = worker.Journal
 		finality.registry = registry

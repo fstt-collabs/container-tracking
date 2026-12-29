@@ -57,12 +57,12 @@ test('rail planning includes load state and reference and rejects identical endp
   await assert.rejects(planLeg(access, equipmentId, '', { ...route, originId: route.destinationId }, signal), /different/)
 })
 
-test('wallet actions require the local chain and a matching finalized event', async t => {
+test('wallet actions require the configured chain and a matching finalized event', async t => {
   assert.equal(encodeNumber(' mscu1234567 '), equipmentId)
   assert.throws(() => encodeNumber('MSCU'), /four letters/)
   const signal = new AbortController().signal
   const tx = { to: owner, value: '0x0', data: '0x1f2b6f23' + equipmentId.slice(2) }
-  t.mock.method(globalThis, 'fetch', async url => Response.json(url.endsWith('transaction') ? tx : state))
+  t.mock.method(globalThis, 'fetch', async url => Response.json(url.endsWith('health') ? {chainId: 84532} : url.endsWith('transaction') ? tx : state))
   const calls = []
   let chain = '0x1'
   const wallet = { async request({ method, params }) {
@@ -73,9 +73,9 @@ test('wallet actions require the local chain and a matching finalized event', as
     assert.deepEqual(params, [{ from: owner, ...tx }])
     return hash
   } }
-  await assert.rejects(send(wallet, equipmentId, 'retire', [], signal), /31337/)
+  await assert.rejects(send(wallet, equipmentId, 'retire', [], signal), /84532/)
   assert.ok(!calls.includes('eth_sendTransaction'))
-  chain = '0x7a69'
+  chain = '0x14a34'
   assert.equal(await send(wallet, equipmentId, 'retire', [], signal), hash)
   await waitForFinality(wallet, equipmentId, hash, signal)
   await assert.rejects(waitForFinality({ request: async () => ({ status: '0x0' }) }, equipmentId, hash, signal), /reverted/)

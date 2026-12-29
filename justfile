@@ -1,6 +1,44 @@
 default:
     @just --list
 
+# Start two seeded organizations and four independent signing validators
+demo:
+    @node apps/web/e2e/organizations.mjs --present
+
+# Same employee scenario with a local simulator in each API
+demo-sim:
+    @node apps/web/e2e/organizations.mjs --present --sim
+
+# Compare both organizations' live finalized blocks and votes
+network:
+    @node apps/web/demo/network.ts
+
+# Show saved load, fault, latency and reputation measurements offline
+results:
+    @node apps/web/demo/results.ts
+
+# Run the fault and membership scenarios now and summarize the outcomes
+simulate:
+    @node apps/web/demo/results.ts --live
+
+# Optional guided Chromium journey with disposable wallets
+walkthrough:
+    @npm --prefix apps/web run demo:port
+
+# Repeat all consensus measurements (machine-readable output)
+evaluate:
+    @docker compose run --rm --no-deps -T api go run ./cmd/portline-sim --evaluate
+
+# Repeat arrival bursts on a disposable EVM chain
+arrivals:
+    @npm --prefix apps/web run evaluate:load
+
+# Rehearse the browser workflows before the demonstration
+rehearse:
+    @npm --prefix apps/web run test:organizations
+    @npm --prefix apps/web run test:walkthrough
+    @npm --prefix apps/web run test:e2e
+
 up:
     docker compose up -d --wait chain db api web
 

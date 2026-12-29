@@ -1,0 +1,5 @@
+services:
+  api:
+    # Ephemeral loopback access for the load driver, outside the normal stack.
+    ports:
+      - "127.0.0.1:0:8080"

@@ -147,6 +147,7 @@ func (a *finalityAPI) registrationLogs(
 		proposedTopic,
 		acceptedTopic,
 		lifecycleTopic,
+		chainrpc.PortOperation,
 	}
 
 	var allLogs []registrationLog
@@ -201,7 +202,6 @@ func (a *finalityAPI) registrationLogs(
 	for _, entry := range allLogs {
 		if !strings.EqualFold(entry.Address, address) ||
 			entry.Removed ||
-			entry.Data != "0x" ||
 			!isHexWord(entry.TransactionHash, 32) {
 			return nil, nil, errors.New("invalid registry event log")
 		}
@@ -225,6 +225,9 @@ func (a *finalityAPI) registrationLogs(
 
 		eventTopic := strings.ToLower(entry.Topics[0])
 		equipmentID := strings.ToLower(entry.Topics[1])
+		if eventTopic != chainrpc.PortOperation && entry.Data != "0x" {
+			return nil, nil, errors.New("invalid registry event data")
+		}
 
 		if !isHexWord(equipmentID, 32) {
 			return nil, nil, errors.New("invalid equipment ID")
@@ -332,6 +335,20 @@ func (a *finalityAPI) registrationLogs(
 			if err := applyLifecycle(container, &event, entry.Topics[2], entry.Topics[3]); err != nil {
 				return nil, nil, err
 			}
+
+		case chainrpc.PortOperation:
+			if c := containers[equipmentID]; c == nil || c.Lifecycle.Retired {
+				return nil, nil, errors.New("port event for inactive container")
+			}
+			kind, _, port, err := chainrpc.DecodePortEvent(entry.Topics, entry.Data)
+			if err != nil {
+				return nil, nil, err
+			}
+			actor, err := indexedAddress(entry.Topics[3])
+			if err != nil {
+				return nil, nil, err
+			}
+			event.Type, event.Party, event.Port = kind, &actor, port
 
 		default:
 			return nil, nil, errors.New("unknown registry event")

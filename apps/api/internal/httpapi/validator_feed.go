@@ -62,6 +62,7 @@ func (a *finalityAPI) validatorStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewEncoder(w).Encode(map[string]any{
 		"source": "validator", "verified": true, "genesis": a.genesis,
-		"finalized": a.validatorTip, "certificate": a.validatorCert,
+		"thresholds": a.validatorFeed.Thresholds(),
+		"finalized":  a.validatorTip, "certificate": a.validatorCert,
 	})
 }

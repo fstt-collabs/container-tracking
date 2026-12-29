@@ -15,6 +15,13 @@ export const custodyLabels = {
   'pickup-authorized': 'Pickup authorized', 'pickup-revoked': 'Pickup authorization revoked',
   'hold-placed': 'Hold placed', 'hold-cleared': 'Hold cleared',
   'ownership-transferred': 'Ownership transferred', retired: 'Container retired',
+  'vessel-arrived': 'Vessel arrival recorded', 'terminal-received': 'Container received by terminal',
+  'port-storage': 'Port storage recorded', 'port-inspection-passed': 'Port inspection passed',
+  'port-inspection-failed': 'Port inspection failed', 'port-exit-authorized': 'Customs authorized port exit',
+  'port-exited': 'Port exit recorded', 'port-delivered': 'Recipient confirmed delivery',
+  'port-cycle-closed': 'Empty return confirmed · port cycle closed', 'port-incident': 'Port incident reported',
+  'port-dispute': 'Port dispute opened', 'port-case-qualified': 'Port case qualified',
+  'port-case-upheld': 'Port case upheld', 'port-case-dismissed': 'Port case dismissed',
 }
 export type Operation = {
   id: string; kind: keyof typeof milestones; recordedAt: string; occurredAt: string
@@ -50,7 +57,7 @@ export type Entry = {
 }
 export function trace(container: CustodyHistoryView, journey?: Journey): Entry[] {
   const rows: Entry[] = container.history.map(event => ({
-    id: 'block-' + event.transactionHash + '-' + event.logIndex, category: 'Custody', event,
+    id: 'block-' + event.transactionHash + '-' + event.logIndex, category: event.port ? 'Operations' : 'Custody', event,
     time: event.occurredAt, title: custodyLabels[event.type],
     subtitle: `Block #${event.blockNumber} · Log ${event.logIndex}`,
   }))

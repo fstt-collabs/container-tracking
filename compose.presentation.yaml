@@ -1,0 +1,7 @@
+services:
+  web:
+    labels:
+      portline.presentation: depot
+  carrier-web:
+    labels:
+      portline.presentation: carrier

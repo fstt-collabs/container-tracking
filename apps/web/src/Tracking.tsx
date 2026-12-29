@@ -14,6 +14,10 @@ import { CustodyHistory } from './CustodyHistory'
 import { Freight, RouteMap } from './Freight'
 import { Timeline, transport } from './Timeline'
 import { WalletActions } from './WalletActions'
+import { PortSummary } from './PortSummary'
+import { Credits } from './Credits'
+import { Finality } from './Finality'
+import { portState } from './port-state'
 import { containerNumber } from './movement-data'
 import { loadJourney, trace, type Journey } from './journey'
 import { resolveTrip } from './trip-link'
@@ -141,7 +145,9 @@ export function Tracking({ container, example, refresh }: {
   const journey = example ?? result.journey
   const trip = resolveTrip(journey?.trips ?? [], params).trip
   const lifecycle = container.lifecycle
-  const status = lifecycle?.retired ? 'Retired' : lifecycle?.held ? 'On hold' : trip?.departure.length && !trip.arrival.length
+  const port = portState(container)
+  const status = lifecycle?.retired ? 'Retired' : lifecycle?.held ? 'On hold' : port.open.size ? 'Case open' :
+    port.stage?.type === 'port-cycle-closed' ? 'Cycle closed' : port.stage ? 'Port cycle active' : trip?.departure.length && !trip.arrival.length
     ? (sample ? 'In transit' : 'Awaiting gate-in') : trip?.arrival.length ? 'Gate-in reported' : 'Registered'
   const entries = trace(container, journey)
   return <>
@@ -150,7 +156,7 @@ export function Tracking({ container, example, refresh }: {
       <div className="grow min-w-0">
         <div className="flex flex-wrap gap-x-3 gap-y-1 items-center">
           <h1>{containerNumber(id) ?? short(id)}</h1>
-          <Badge className="status" data-warn={!!(lifecycle?.retired || lifecycle?.held)}><i/>{status}</Badge>
+          <Badge className="status" data-warn={!!(lifecycle?.retired || lifecycle?.held || port.open.size)}><i/>{status}</Badge>
         </div>
         <div className="subhead">
           {trip ? <><MapPin size={15}/>{trip.plan.origin.name.replace('Port of ', '').split(',')[0]} <ArrowRight size={15}/> {trip.plan.destination.name.replace('Port of ', '').split(',')[0]}
@@ -162,11 +168,14 @@ export function Tracking({ container, example, refresh }: {
         {sample ? <Button asChild variant="outline"><Link to="/containers">View registry<ArrowRight/></Link></Button>
           : <Button variant="outline" size="icon" aria-label="Refresh container" onClick={refresh}><RefreshCw/></Button>}
         <Share data={{ container, journey }} sample={sample}/>
+        {!sample && <Credits id={id}/>}
         {!sample && <WalletActions container={container} onFinalized={() => refresh?.()}/>}
       </div>
     </div>
+    {!sample && <div className="mb-5 flex flex-wrap items-center gap-3"><Link className="text-sm text-primary" to="/dashboard">Dashboard</Link><Finality compact/>
+      <Button asChild variant="outline" size="sm" className="ml-auto"><a href="#reports">Facility reports<ArrowRight/></a></Button>
+    </div>}
     <div className="section-links">
-      {!sample && <Button asChild variant="outline" size="sm"><a href="#reports">Facility reports<ArrowRight/></a></Button>}
       {trip && <Button asChild variant="outline" size="sm"><a href="#overview"><Route/>Journey overview</a></Button>}
     </div>
     <div className="workspace">
@@ -174,8 +183,9 @@ export function Tracking({ container, example, refresh }: {
         <Timeline entries={entries} sample={sample} access={sample || journey ? 'ready' : !session ? 'restricted' : result.error ? 'error' : 'loading'}/>
         {!sample && <MovementPanel equipmentId={id} journey={journey} failure={result.error} reload={reload} retired={!!lifecycle?.retired}/>}
       </div>
-      <aside className="stack">
+      <aside className={port.stage ? 'stack port-sidebar' : 'stack'}>
         <Overview trip={trip} sample={sample}/>
+        {!sample && <PortSummary container={container}/>}
         <Summary sample={sample} container={container} trip={trip}/>
         {!sample && <Card><CustodyHistory state={{ status: 'ready', container }}/></Card>}
       </aside>
