@@ -6,9 +6,11 @@ export function MovementHistory({ trip }: { trip: Trip }) {
   const { plan, arrival, departure } = trip
   const latest = arrival[0] ?? departure[0]
   return <article>
-    <h3 className="route">{plan.origin.name} → {plan.destination.name}</h3>
-    <p className="hint">Trip #{plan.id} · {plan.dispatchReference ?? 'No dispatch reference'}</p>
-    <p className="hint">Planned by {plan.plannedBy} ({plan.planningOrganizationId}) on {displayTime(plan.plannedAt)}</p>
+    <div className="trip-heading">
+      <h3 className="route">{plan.origin.name} → {plan.destination.name}</h3>
+      <p className="hint">Trip #{plan.id} · {plan.dispatchReference ?? 'No dispatch reference'}</p>
+      <p className="hint">Planned by {plan.plannedBy} ({plan.planningOrganizationId}) on {displayTime(plan.plannedAt)}</p>
+    </div>
     <div className={'checkpoint ' + plan.status}>
       <strong>{arrival.length ? 'Gate-in reported' : departure.length ? 'Awaiting gate-in report' : 'Both gate reports pending'}</strong>
       {latest && <p>Last reported at {arrival.length ? plan.destination.name : plan.origin.name}

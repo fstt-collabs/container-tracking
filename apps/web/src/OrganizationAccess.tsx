@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound, Users } from 'lucide-react'
 import { Button } from './components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './components/ui/dialog'
 import { Input } from './components/ui/input'
 import { NativeSelect } from './components/ui/native-select'
 import type { Facility } from './movement-data'
 
-export type Organization = { id: string; name: string }
+export type Organization = { id: string; name: string; authorityWallet?: string }
 export type Account = {
-  username: string; role: 'admin' | 'dispatch' | 'reporter' | 'reviewer'; facilityId: string; active: boolean
+  username: string; role: 'admin' | 'dispatch' | 'reporter' | 'reviewer' | 'adjudicator'; facilityId: string; active: boolean
 }
 
 export async function organizationRequest<T>(path: string, token?: string, body?: object): Promise<T> {
@@ -42,17 +43,24 @@ export function OrganizationLogin({ onLogin }: { onLogin: (account: Account, tok
       setSaving(false)
     }
   }
+  const [visible, setVisible] = useState(false)
   return <form className="grid gap-4" onSubmit={login}>
-    <label>Username<Input name="username" required autoComplete="username" autoCapitalize="none"/></label>
-    <label>Password<Input name="password" required type="password" autoComplete="current-password"/></label>
+    <label>Username<span className="field-icon"><UserRound/><Input name="username" required autoComplete="username" autoCapitalize="none" placeholder="Employee username"/></span></label>
+    <div className="grid gap-1.5"><label htmlFor="account-password">Password</label>
+      <div className="field-icon"><LockKeyhole/><Input id="account-password" name="password" required type={visible ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password"/>
+        <button type="button" aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(v => !v)}>{visible ? <EyeOff/> : <Eye/>}</button>
+      </div>
+    </div>
     {error && <p role="alert">{error}</p>}
-    <Button className="justify-self-end" disabled={saving}>{saving ? 'Signing in…' : 'Sign in'}</Button>
+    <Button disabled={saving}>{saving ? 'Signing in…' : 'Sign in'}<ArrowRight/></Button>
+    <p className="hint text-center">Reloading this tab ends your session.</p>
   </form>
 }
 
 function Roles({ value, onChange }: { value: Account['role']; onChange: (value: Account['role']) => void }) {
   return <NativeSelect value={value} onChange={e => onChange(e.target.value as Account['role'])}>
     <option value="reviewer">Reviewer</option><option value="dispatch">Dispatcher</option><option value="reporter">Facility reporter</option>
+    <option value="adjudicator">Port adjudicator</option>
   </NativeSelect>
 }
 
@@ -101,25 +109,31 @@ export function OrganizationMembers({ token, close }: { token: string; close: ()
     }
   }
   return <Dialog open onOpenChange={open => { if (!open && !pending) close() }}>
-    <DialogContent className="max-h-[85vh] overflow-auto">
-      <DialogHeader><DialogTitle>Manage employees</DialogTitle>
-        <DialogDescription>These accounts and facility assignments belong to your organization.</DialogDescription></DialogHeader>
+    <DialogContent className="members">
+      <DialogHeader icon={Users}><DialogTitle>Manage employees</DialogTitle>
+        <DialogDescription>Invite a colleague or edit their access to this organization.</DialogDescription></DialogHeader>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {password && <Input readOnly value={password} aria-label="Generated password" onFocus={event => event.currentTarget.select()}/>}
-      {data && <>
-        <label>Employee<NativeSelect value={selected?.username ?? ''} disabled={pending} onChange={e => {
-          const account = data.members.find(member => member.username === e.target.value)
-          setSelected(account)
-          setRole(account?.role ?? 'reviewer')
-          setPassword('')
-          setMessage('')
-        }}>
-          <option value="">Invite employee</option>
-          {data.members.filter(member => member.role !== 'admin').map(member =>
-            <option key={member.username} value={member.username}>{member.username}{member.active ? '' : ' (inactive)'}</option>)}
-        </NativeSelect></label>
-        <form className="grid gap-3" key={selected?.username ?? 'invite'} onSubmit={save}>
+      {!data && !error && <p role="status">Loading employees…</p>}
+      {data && <div className="member-layout">
+        <div className="member-list">
+          {[undefined, ...data.members.filter(m => m.role !== 'admin')].map(account =>
+            <button key={account?.username ?? ''} type="button" disabled={pending}
+              aria-pressed={account?.username === selected?.username} onClick={() => {
+                if (account?.username === selected?.username) return
+                setSelected(account)
+                setRole(account?.role ?? 'reviewer')
+                setPassword('')
+                setMessage('')
+                setError('')
+              }}>
+              <strong>{account?.username ?? '+ Invite employee'}</strong>
+              {account && <span>{account.role}{account.active ? '' : ' · Inactive'}</span>}
+            </button>)}
+        </div>
+        <form className="grid content-start gap-4" key={selected?.username ?? `invite:${data.members.length}`} onSubmit={save}>
+          {selected && <h3>{selected.username}</h3>}
           {!selected && <label>New username<Input name="username" required pattern="[a-z0-9][a-z0-9._\-]{0,62}"/></label>}
           <label>Role<Roles value={role} onChange={setRole}/></label>
           {role === 'reporter' && <label>Facility<NativeSelect name="facility" required defaultValue={selected?.facilityId || ''}>
@@ -129,7 +143,7 @@ export function OrganizationMembers({ token, close }: { token: string; close: ()
           {selected && <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={selected.active}/>Active account</label>}
           <Button disabled={pending}>{selected ? 'Save access' : 'Generate employee password'}</Button>
         </form>
-      </>}
+      </div>}
     </DialogContent>
   </Dialog>
 }

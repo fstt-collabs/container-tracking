@@ -46,12 +46,16 @@ type Event struct {
 
 // HistoryEvent is the compact, ordered event representation returned by the detail API.
 type HistoryEvent struct {
-	Type            string              `json:"type"`
-	BlockNumber     int64               `json:"blockNumber"`
-	LogIndex        int64               `json:"logIndex"`
-	TransactionHash string              `json:"transactionHash"`
-	Party           *string             `json:"party,omitempty"`
-	Port            *chainrpc.PortEvent `json:"port,omitempty"`
+	Type              string              `json:"type"`
+	Owner             *string             `json:"owner,omitempty"`
+	Custodian         *string             `json:"custodian,omitempty"`
+	OutgoingCustodian *string             `json:"outgoingCustodian,omitempty"`
+	IncomingCustodian *string             `json:"incomingCustodian,omitempty"`
+	BlockNumber       int64               `json:"blockNumber"`
+	LogIndex          int64               `json:"logIndex"`
+	TransactionHash   string              `json:"transactionHash"`
+	Party             *string             `json:"party,omitempty"`
+	Port              *chainrpc.PortEvent `json:"port,omitempty"`
 }
 
 // ContainerDetail is the current finalized state and complete finalized event history.
@@ -311,6 +315,10 @@ func (i *Index) Get(ctx context.Context, registry, equipmentID string) (Containe
 			COALESCE((
 				SELECT json_agg(json_build_object(
 					'type', e.event_type,
+					'owner', e.owner_address,
+					'custodian', e.custodian_address,
+					'outgoingCustodian', e.outgoing_custodian_address,
+					'incomingCustodian', e.incoming_custodian_address,
 					'blockNumber', e.block_number,
 					'logIndex', e.log_index,
 					'transactionHash', e.transaction_hash,

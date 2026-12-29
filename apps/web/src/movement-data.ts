@@ -15,6 +15,7 @@ export function validSharedGate(value: unknown): value is SharedGate {
     && r.versions.every(v => record(v) && validId(v.id) && instant(v.occurredAt) && instant(v.recordedAt))
 }
 export type Report = {
+  details?: string
   id: string
   movementId: string
   kind: Gate
@@ -80,6 +81,7 @@ export function validReport(r: unknown): r is Report {
     && instant(r.occurredAt) && instant(r.recordedAt)
     && text(r.authorId) && text(r.facilityId) && text(r.organizationId)
     && (r.evidenceReference === null || text(r.evidenceReference))
+    && (r.details === undefined || text(r.details))
     && ((r.correctsReportId === null && r.reason === null)
       || (validId(r.correctsReportId) && text(r.reason)))
 }

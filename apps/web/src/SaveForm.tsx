@@ -7,6 +7,17 @@ import { PilotError } from './movement-api'
 
 export type Saved = (id: string, message: string) => void
 
+export function CurrentTime() {
+  return <Button type="button" variant="outline" size="sm" onClick={event => {
+    const form = event.currentTarget.form!
+    const time = form.elements.namedItem('local') as HTMLInputElement
+    const offset = form.elements.namedItem('offset') as HTMLInputElement
+    time.valueAsNumber = Math.floor(Date.now() / 1000) * 1000
+    offset.value = '+00:00'
+    time.dispatchEvent(new Event('input', { bubbles: true }))
+  }}>Use current UTC time</Button>
+}
+
 export function EntryForm({ label, children }: { label: string; children: ReactNode }) {
   return <Collapsible className="entry">
     <CollapsibleTrigger asChild>
@@ -55,6 +66,7 @@ export function SaveForm({ title, children, submit, onSaved, reload }: {
       const id = await submit(new FormData(event.currentTarget), controller.signal)
       if (!controller.signal.aborted) {
         pending.current = null
+        setDirty(false)
         onSaved(id, title + (id ? ' saved for trip #' + id + '.' : ' saved.'))
       }
     } catch (failure) {

@@ -19,7 +19,7 @@ const conflicts: Record<string, string> = {
 
 export async function pilotRequest(access: Access, path: string, signal: AbortSignal,
   body?: object, fetcher = fetch): Promise<unknown> {
-  if (!/^\/(facilities|containers\/search\?number=[^#&]+|containers\/0x[\da-f]{64}\/(movements|operations|shared-gates(?:\/[1-9]\d*\/gate_(?:in|out))?)|movements(?:\/[1-9]\d*\/reports)?|reports\/[1-9]\d*\/corrections)$/i.test(path)) {
+  if (!/^\/(facilities|containers\/search\?number=[^#&]+|containers\/0x[\da-f]{64}\/(movements|operations|authority-actions|shared-gates(?:\/[1-9]\d*\/gate_(?:in|out))?)|movements(?:\/[1-9]\d*\/reports)?|reports\/[1-9]\d*\/corrections)$/i.test(path)) {
     throw new Error('Invalid movement request.')
   }
   let response: Response
@@ -40,6 +40,9 @@ export async function pilotRequest(access: Access, path: string, signal: AbortSi
   const data: unknown = await response.json().catch(() => null)
   if (response.status === (body ? 201 : 200)) return data
   const code = record(data) && typeof data.code === 'string' ? data.code : ''
+  if (response.status === 409 && code === 'authority_conflict' && record(data) && typeof data.message === 'string') {
+    throw new PilotError(code, data.message)
+  }
   if (response.status === 409 && code === 'retired') throw new PilotError(code, 'Retired containers cannot start a new trip.')
   if (body && response.status === 409 && !Object.hasOwn(conflicts, code)) {
     throw new PilotError('conflict', 'Conflict. Reload and review the trip before trying again.')

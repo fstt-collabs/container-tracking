@@ -54,7 +54,11 @@ func (p *Pilot) orgRoutes(router *http.ServeMux) {
 		})
 	}
 	handle("GET /api/organization", false, func(_ *http.Request) (any, error) {
-		return map[string]string{"id": p.Org.ID, "name": p.Org.Members[p.Org.ID].Name}, nil
+		info := map[string]string{"id": p.Org.ID, "name": p.Org.Members[p.Org.ID].Name}
+		if p.Authority != nil {
+			info["authorityWallet"] = p.Authority.Address()
+		}
+		return info, nil
 	})
 	handle("GET /api/organization/directory", true, func(_ *http.Request) (any, error) {
 		names := make(map[string]string)

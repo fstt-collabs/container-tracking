@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { cn } from "../../lib/utils"
-import { XIcon } from "lucide-react"
+import { XIcon, type LucideIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "./button"
@@ -81,13 +81,16 @@ function DialogContent({
   )
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+function DialogHeader({ className, icon: Icon, children, ...props }: React.ComponentProps<"div"> & { icon?: LucideIcon }) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      className={cn("flex flex-col gap-2 text-left", className)}
       {...props}
-    />
+    >
+      {Icon && <span className="dialog-symbol"><Icon aria-hidden="true" /></span>}
+      {children}
+    </div>
   )
 }
 

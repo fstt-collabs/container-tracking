@@ -6,6 +6,7 @@ function Source({ report }: { report: Report }) {
       <dt>Occurred</dt><dd><time dateTime={report.occurredAt}>{displayTime(report.occurredAt)}</time></dd>
       <dt>Recorded</dt><dd><time dateTime={report.recordedAt}>{displayTime(report.recordedAt)}</time></dd>
       <dt>Source</dt><dd>{report.organizationId} · {report.authorId}</dd>
+      {report.details && <><dt>Description</dt><dd className="whitespace-pre-wrap">{report.details}</dd></>}
       <dt>Evidence</dt><dd>{report.evidenceReference ?? 'None provided'}</dd>
       {report.reason && <><dt>Reason</dt><dd>{report.reason}</dd></>}
     </dl>

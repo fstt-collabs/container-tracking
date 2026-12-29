@@ -11,7 +11,7 @@ git submodule update --init
 just demo
 ```
 
-Open the two printed dashboards in your own browser. Sign in at North Depot as `gate-clerk` and at Intermodal Carrier as `admin` with the temporary passwords. Leave the terminal running in the background. Everything in the [employee walkthrough](docs/demonstration.md#hands-on-employee-workflow) happens in these two tabs. Ctrl+C removes the disposable environment.
+Open the two printed dashboards in your own browser. Sign in at North Depot as `gate-clerk` and at Intermodal Carrier as `admin`. All seeded presentation accounts use `password123`. Keep this disposable environment on loopback. Leave the terminal running in the background. **`just accounts`** shows the URLs and logins. The [employee walkthrough](docs/demonstration.md#hands-on-employee-workflow) uses only these two tabs. To resolve a port dispute, sign in at North Depot as `adjudicator`; no browser extension is needed. Ctrl+C removes the disposable environment and its temporary account file.
 
 `just demo` uses four standalone signing processes. `just demo-sim` prepares the same data with a simulator in each API. Both use a local Anvil chain. `just up` remains the persistent development stack. `just results` shows saved measurements offline.
 
@@ -128,7 +128,7 @@ The test uses a temporary PostgreSQL schema and a controlled JSON-RPC server.
 
 ## Frontend routes
 
-The React Router SPA uses shadcn/ui and Tailwind CSS. `/` opens the registry when it has registrations. With an empty or unavailable registry, it shows a read-only [sample journey](http://localhost:5173/?example=1). The illustration uses Natural Earth public-domain boundaries. It does not represent GPS data. Sample entries never enter the registry or search results.
+The React Router SPA uses shadcn/ui and Tailwind CSS. `/` opens the registry when it has registrations. With an empty or unavailable registry, it shows a read-only [sample journey](http://localhost:5173/?example=1). Journeys show named facilities and recorded gate reports. Sample entries never enter the registry or search results.
 
 Open [Containers](http://localhost:5173/containers) to register, search or inspect a real container. **Register container** and **Wallet actions** require an injected browser wallet connected to the local Anvil network (chain 31337). Use the deployer for registration. Review the request in your wallet, then wait for the matching finalized event.
 

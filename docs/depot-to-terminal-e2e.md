@@ -31,7 +31,7 @@ docker compose --env-file .env.example --project-name PROJECT down --volumes --r
 | Operations reloads the same trip URL after a newer trip is planned | Enter demo access again. The link still selects the corrected trip. The original 08:14 and corrected 08:12 gate-in are both available with their source, server entry time and evidence. The owner, current custodian and ordered chain events match the initial view. |
 | Dispatch plans an empty sea leg | The Sea Terminal reporter can file gate-in and record maintenance. The Operations tab shows the milestone and details. |
 | Search with `/` | A partial number finds a finalized container and Enter opens it. |
-| Open the sample journey on mobile | Filtering, sorting, inspecting evidence and expanding the map all work without horizontal overflow. |
+| Open the sample journey on mobile | Filter and page through events, inspect evidence and read the origin and destination without horizontal overflow. |
 
 The scenario uses 15 December 2025 for the reported passage times. Recorded times come from the live server clock, so they vary by run. For a manual walkthrough with your own local data, use [Search and report a container trip](container-history-demo.md).
 

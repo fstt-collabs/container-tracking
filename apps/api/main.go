@@ -96,12 +96,22 @@ func main() {
 			log.Fatalf("initialize organization: %v", err)
 		}
 		store, err := movement.Open(ctx, db, registry)
-		cancel()
 		if err != nil {
 			log.Fatalf("initialize movements: %v", err)
 		}
 		store.SetFacilities(local.Facilities, local.Owners)
 		pilot = &httpapi.Pilot{Store: store, Org: org}
+		if path := os.Getenv("ORG_AUTHORITY_KEY_FILE"); path != "" {
+			key, err := os.ReadFile(path)
+			if err != nil {
+				log.Fatalf("read authority wallet key: %v", err)
+			}
+			pilot.Authority, err = org.OpenAuthority(ctx, rpcURL, registry, string(key), os.Getenv("ORG_AUTHORITY_CHAIN_ID"))
+			if err != nil {
+				log.Fatalf("configure authority wallet: %v", err)
+			}
+		}
+		cancel()
 	} else if os.Getenv("MOVEMENT_DEMO") == "true" {
 		identities, err := httpapi.DemoIdentities(os.Getenv)
 		if err != nil {

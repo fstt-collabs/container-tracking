@@ -13,6 +13,8 @@ export default function ContainerDetailRoute() {
 
 function Detail({ id }: { id: string }) {
   const { session } = useDemo()
+  // Sign-in remounts Tracking to clear private state. Preserve only the navigation request.
+  const reports = useState(false)
   const [revision, setRevision] = useState(0)
   const [state, setState] = useState<CustodyHistoryLoadResult>()
   useEffect(() => {
@@ -34,5 +36,5 @@ function Detail({ id }: { id: string }) {
     {state.status === 'failure' && <><p role="alert">{state.message}</p><Button onClick={refresh}>Try again</Button></>}
     <Link to="/containers">Back to containers</Link>
   </div>
-  return <Tracking key={session?.serial ?? 'public'} container={state.container} refresh={refresh}/>
+  return <Tracking key={session?.serial ?? 'public'} container={state.container} refresh={refresh} reportsRequest={reports}/>
 }

@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Anchor, Building2, RefreshCw } from 'lucide-react'
+import { Anchor, ArrowLeftRight, ArrowUpRight, Building2, Clock3, Container, RefreshCw, TriangleAlert, Truck } from 'lucide-react'
+import { Badge } from '../../src/components/ui/badge'
 import { Card } from '../../src/components/ui/card'
 import { Button } from '../../src/components/ui/button'
 import { useDemo } from '../../src/DemoSession'
 import { organizationRequest } from '../../src/OrganizationAccess'
 import { Finality } from '../../src/Finality'
+import { Pagination, usePages } from '../../src/Pagination'
 import { loadCustodyHistory } from '../../src/load-custody-history'
 import { containerNumber } from '../../src/movement-data'
 import { loadTrips } from '../../src/movement-api'
 import { tripPath } from '../../src/trip-link'
 import type { Trip } from '../../src/checkpoints'
-import { deadline, portState, terms, type Terms } from '../../src/port-state'
+import { portState, terms, type Terms } from '../../src/port-state'
 
 async function load(signal: AbortSignal) {
   const response = await fetch('/api/containers', { signal })
@@ -26,7 +28,7 @@ async function load(signal: AbortSignal) {
     const { cycle } = portState(c)
     let fees: Terms | undefined
     if (cycle) fees = await terms(id, cycle, signal).catch(() => undefined)
-    rows.push({ ...portState(c, fees), id, fees, custodian: c.custodian, owner: c.owner,
+    rows.push({ ...portState(c, fees), id, fees,
       transfers: c.history.filter(e => e.type === 'acceptance').length })
   }
   return { rows, finalizedHeight }
@@ -49,9 +51,9 @@ function LocalTrips({ id }: { id: string }) {
   return trips?.filter(t => !t.arrival.length).map(({plan, departure}) => {
     const action = facility === plan.origin.id && !departure.length ? 'Report gate-out' :
       facility === plan.destination.id ? 'Report gate-in' : departure.length ? 'Awaiting gate-in' : 'View trip'
-    return <Link className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 p-3 text-blue-900"
+    return <Link className="trip-action"
       key={plan.id} to={tripPath(id, plan.id)}>
-      <span>{plan.dispatchReference ?? `Trip #${plan.id}`} · {plan.origin.name} → {plan.destination.name}</span>
+      <Truck size={17}/><span>{plan.tripReference ?? plan.dispatchReference ?? `Trip #${plan.id}`} · {plan.origin.name} → {plan.destination.name}</span>
       <strong>{action} →</strong>
     </Link>
   })
@@ -74,7 +76,8 @@ function Organizations() {
 }
 
 export default function Dashboard() {
-  const { session, org } = useDemo()
+  const { session } = useDemo()
+  const [blockedOnly, setBlockedOnly] = useState(false)
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState<Awaited<ReturnType<typeof load>> | null>()
   useEffect(() => {
@@ -87,37 +90,50 @@ export default function Dashboard() {
   const rows = data?.rows ?? []
   const dwell = rows.flatMap(({fees}) => fees?.receivedAt && fees.exitedAt ? [Number(fees.exitedAt) - Number(fees.receivedAt)] : [])
   const sum = (fn: (row: typeof rows[number]) => number) => rows.reduce((n, row) => n + fn(row), 0)
+  const metrics = [
+    { label: 'Containers', value: rows.length, icon: Container },
+    { label: 'Handovers', value: sum(r => r.transfers), icon: ArrowLeftRight },
+    { label: 'Open cases', value: sum(r => r.open.size), icon: TriangleAlert },
+    { label: 'Avg. terminal stay', value: dwell.length ? `${Math.round(dwell.reduce((a, b) => a + b) / dwell.length / 60)} min` : '—', icon: Clock3 },
+  ]
+  const visible = rows.filter(r => !blockedOnly || r.blocked)
+  const results = usePages(visible, 6, String(blockedOnly))
   return <>
-    <div className="flex flex-wrap items-center justify-between gap-3 py-7">
-      <div>{org && <p className="mb-1 text-sm font-semibold text-primary">{org.name}{session?.account && ` · ${session.account.role}`}</p>}
-        <h1>Operations dashboard</h1><Link to="/containers" className="text-sm text-primary">Container registry →</Link></div>
-      <Button variant="outline" onClick={() => setRevision(n => n + 1)}><RefreshCw/>Refresh dashboard</Button>
+    <div className="dashboard-heading">
+      <div><h1>Operations dashboard</h1>
+        <p className="subhead" role="status">{data ? `Shared registry · Finalized through block #${data.finalizedHeight}` :
+          data === null ? 'Registry unavailable. Refresh to retry.' : 'Loading finalized records…'}</p></div>
+      <Button variant="outline" aria-label="Refresh dashboard" disabled={data === undefined} onClick={() => setRevision(n => n + 1)}><RefreshCw className={data === undefined ? 'motion-safe:animate-spin' : ''}/><span>Refresh</span></Button>
     </div>
-    {data && <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-      {[['Containers', rows.length], ['Handovers', sum(r => r.transfers)], ['Open cases', sum(r => r.open.size)],
-        ['Mean terminal stay', dwell.length ? `${Math.round(dwell.reduce((a, b) => a + b) / dwell.length / 60)} min` : '—']].map(([label, value]) =>
-        <Card className="gap-1" key={label}><span className="hint">{label}</span><strong className="text-3xl tabular-nums text-primary">{value}</strong></Card>)}
-    </div>}
-    <div className="workspace">
-      <Card><h2><Anchor/>Port operations</h2>
-        {!data ? <p role="status">{data === null ? 'Registry unavailable. Refresh to retry.' : 'Loading finalized records…'}</p> :
-          <p className="hint">Registry #{data.finalizedHeight} · Latest cycles · Stay measured from receipt to exit · All accepted handovers</p>}
-        {data && !rows.length && <p>No registrations yet.</p>}
-        {rows.map(r => <article key={r.id} className="grid gap-2 border-t pt-4 text-sm">
-          <div className="flex flex-wrap justify-between gap-2">
-            <Link className="font-semibold text-primary" to={'/containers/' + r.id}>{containerNumber(r.id) ?? r.id.slice(0, 12)} →</Link>
-            <span className={r.open.size ? 'font-semibold text-amber-800' : 'hint'}>{r.open.size} open / {r.incidents} total cases</span>
+    <div className="metrics">
+      {metrics.map(({label,value,icon: Icon}) => <Card key={label}>
+        <Icon aria-hidden="true"/><span>{label}</span><strong>{data ? value : '—'}</strong>
+      </Card>)}
+    </div>
+    <div className="workspace items-start">
+      <Card className="operations">
+        <div {...results.anchor} className="flex flex-wrap items-center justify-between gap-3">
+          <h2><Anchor/>Port operations</h2>
+          <div className="filters" role="group" aria-label="Filter containers">
+            <button aria-pressed={!blockedOnly} onClick={() => setBlockedOnly(false)}>All {rows.length}</button>
+            <button aria-pressed={blockedOnly} onClick={() => setBlockedOnly(true)}>Blocked {rows.filter(r => r.blocked).length}</button>
           </div>
+        </div>
+        {data && !visible.length && <p className="hint">{blockedOnly ? 'No blocked containers.' : 'No registrations yet.'}</p>}
+        {results.items.map(r => <article key={r.id}>
+          <Link className="operation-link" to={'/containers/' + r.id}>
+            <strong>{containerNumber(r.id) ?? r.id.slice(0, 12)}</strong>
+            <Badge className="status" data-warn={r.blocked} data-closed={r.status === 'Cycle closed'}><i/>{r.status}</Badge>
+            <ArrowUpRight size={17}/>
+          </Link>
+          <p>{r.status === 'Cycle closed' ? 'Ready for reuse.' : r.next}</p>
+          {r.cycle && !r.fees && <p className="hint">Fees unavailable</p>}
+          {r.fees && (r.fees.demurrage !== '0' || r.fees.detention !== '0') && <div className="fees">
+            <span>Demurrage · {r.fees.demurrage} units</span><span>Detention · {r.fees.detention} units</span>
+          </div>}
           <LocalTrips key={session?.serial} id={r.id}/>
-          <p>{r.next}</p>
-          <p className="hint">Owner {r.owner.slice(0, 8)}… · Custodian {r.custodian.slice(0, 8)}… · {r.transfers} handovers</p>
-          {r.cycle && (r.fees ? <div className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
-            {(['demurrage', 'detention'] as const).map(kind => <div key={kind}>
-              <strong>{kind === 'demurrage' ? 'Demurrage' : 'Detention'} · {r.fees![kind]} units</strong>
-              <p className="hint">Free until: {deadline(r.fees![`${kind}Deadline`])}</p>
-            </div>)}
-          </div> : <p>Fees unavailable</p>)}
         </article>)}
+        <Pagination label="Port operations" controls={results.controls}/>
       </Card>
       <aside className="stack"><Finality key={revision}/><Organizations key={session?.serial}/></aside>
     </div>

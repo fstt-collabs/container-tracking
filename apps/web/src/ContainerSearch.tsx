@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
-import { ArrowRight, Container, Search } from 'lucide-react'
+import { ArrowRight, Container, CornerDownLeft, Search } from 'lucide-react'
 import { Button } from './components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from './components/ui/input-group'
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './components/ui/command'
@@ -39,7 +39,8 @@ export function QuickSearch({ close }: { close: () => void }) {
             {ids.map(id => <CommandItem key={id} value={id} keywords={[containerNumber(id) ?? '']}
               onSelect={() => go('/containers/' + id)}>
               <Container/><span className="font-medium">{containerNumber(id) ?? 'Container'}</span>
-              <code className="ml-auto text-muted-foreground">{id.slice(0, 8)}…{id.slice(-4)}</code>
+              {!containerNumber(id) && <code className="text-muted-foreground">{id.slice(0, 8)}…{id.slice(-4)}</code>}
+              <CornerDownLeft className="ml-auto"/>
             </CommandItem>)}
           </CommandGroup></>}
     </CommandList>

@@ -23,6 +23,34 @@ export const custodyLabels = {
   'port-dispute': 'Port dispute opened', 'port-case-qualified': 'Port case qualified',
   'port-case-upheld': 'Port case upheld', 'port-case-dismissed': 'Port case dismissed',
 }
+
+// Explain the effect of the event at the time it was recorded. Current
+// restrictions and next actions are derived separately from the whole history.
+const descriptions: Record<CustodyHistoryEntry['type'], string> = {
+  registration: 'The owner and first custodian were recorded.',
+  proposal: 'The receiving party was asked to take custody.',
+  acceptance: 'The receiving party accepted responsibility for the container.',
+  'pickup-authorized': 'The owner named a party to collect the container.',
+  'pickup-revoked': 'The previous pickup authorization was withdrawn.',
+  'hold-placed': 'The owner suspended custody transfers.',
+  'hold-cleared': 'The owner lifted the transfer restriction.',
+  'ownership-transferred': 'The container changed owners without changing custody.',
+  retired: 'The container was withdrawn from service.',
+  'vessel-arrived': 'The vessel declared the receiving terminal and delivery recipient.',
+  'terminal-received': 'The terminal confirmed receipt. The storage allowance started.',
+  'port-storage': 'The terminal recorded the yard location for inspection.',
+  'port-inspection-passed': 'The inspection cleared the container for customs review.',
+  'port-inspection-failed': 'The container could not leave the terminal after inspection.',
+  'port-exit-authorized': 'Customs approved the carrier and recorded the release document.',
+  'port-exited': 'The carrier collected the container. The return allowance started.',
+  'port-delivered': 'The recipient acknowledged delivery of the shipment.',
+  'port-cycle-closed': 'The terminal received the empty container and stopped detention charges.',
+  'port-incident': 'An incident was submitted for independent review.',
+  'port-dispute': 'A party challenged the shipment record. Further progress was suspended.',
+  'port-case-qualified': 'An independent authority assigned a severity to the case.',
+  'port-case-upheld': 'The authority accepted the claim and closed this case.',
+  'port-case-dismissed': 'The authority dismissed the claim and closed this case.',
+}
 export type Operation = {
   id: string; kind: keyof typeof milestones; recordedAt: string; occurredAt: string
   tripReference: string | null; facilityId?: string; details: string | null; evidenceReference: string | null
@@ -50,16 +78,55 @@ export async function loadJourney(access: Access, id: string, signal: AbortSigna
   return { trips, operations: ops.operations, facilities: sites.facilities, sharedGates: shared.reports }
 }
 
+const actorRoles: Partial<Record<CustodyHistoryEntry['type'], string>> = {
+  'vessel-arrived': 'Vessel operator', 'terminal-received': 'Terminal', 'port-storage': 'Terminal',
+  'port-exited': 'Carrier', 'port-delivered': 'Recipient', 'port-cycle-closed': 'Terminal',
+  'port-exit-authorized': 'Customs', 'port-inspection-passed': 'Port authority', 'port-inspection-failed': 'Port authority',
+  'pickup-authorized': 'Pickup party', 'ownership-transferred': 'New owner',
+}
+
+export function eventParties(event: CustodyHistoryEntry): [string, string][] {
+  const parties: [string, string][] = []
+  if (event.owner) parties.push(['Original owner', event.owner])
+  if (event.custodian) parties.push(['First custodian', event.custodian])
+  if (event.outgoingCustodian) parties.push(['From', event.outgoingCustodian])
+  if (event.incomingCustodian) parties.push([event.type === 'proposal' ? 'Proposed recipient' : 'To', event.incomingCustodian])
+  if (event.party && !/^0x0{40}$/i.test(event.party)) parties.push([actorRoles[event.type] ?? 'Recorded by', event.party])
+  return parties
+}
+
 export type Entry = {
   id: string; time?: string; title: string; subtitle: string; category: 'Movement' | 'Custody' | 'Operations'
   trip?: Trip; versions?: Report[]; event?: CustodyHistoryEntry; operation?: Operation
   sharedGate?: SharedGate
 }
 export function trace(container: CustodyHistoryView, journey?: Journey): Entry[] {
+  // Use roles only when the same wallet has a single known port role in this history.
+  const roles = new Map<string, string | undefined>()
+  for (const event of container.history) {
+    const role = actorRoles[event.type]
+    if (!event.port || !event.party || !role) continue
+    const key = event.party.toLowerCase()
+    roles.set(key, roles.has(key) && roles.get(key) !== role ? undefined : role)
+  }
+  function party(address: string) {
+    const role = roles.get(address.toLowerCase())
+    return `${role ? role + ' ' : ''}${address.slice(0, 6)}…${address.slice(-4)}`
+  }
+  function describe(event: CustodyHistoryEntry) {
+    if (event.outgoingCustodian && event.incomingCustodian)
+      return `${party(event.outgoingCustodian)} → ${party(event.incomingCustodian)}`
+    if (event.owner && event.custodian) return `Owner ${party(event.owner)} · First custodian ${party(event.custodian)}`
+    const description = descriptions[event.type]
+    if (event.port?.caseId) return `Case #${event.port.caseId} · ${description}`
+    if (event.party && ['pickup-authorized', 'ownership-transferred'].includes(event.type))
+      return `${actorRoles[event.type]}: ${party(event.party)}`
+    return description
+  }
   const rows: Entry[] = container.history.map(event => ({
     id: 'block-' + event.transactionHash + '-' + event.logIndex, category: event.port ? 'Operations' : 'Custody', event,
     time: event.occurredAt, title: custodyLabels[event.type],
-    subtitle: `Block #${event.blockNumber} · Log ${event.logIndex}`,
+    subtitle: describe(event),
   }))
   for (const trip of journey?.trips ?? []) {
     const { plan, departure, arrival } = trip

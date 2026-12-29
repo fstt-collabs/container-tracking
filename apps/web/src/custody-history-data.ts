@@ -4,6 +4,10 @@ export type CustodyHistoryEntry = {
   logIndex: number
   transactionHash: string
   party?: string
+  owner?: string
+  custodian?: string
+  outgoingCustodian?: string
+  incomingCustodian?: string
   port?: { cycle: string; caseId?: string; evidence: string }
   occurredAt?: string
 }
@@ -69,12 +73,20 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
       !Number.isSafeInteger(entry.blockNumber) || (entry.blockNumber as number) < 0 ||
       !Number.isSafeInteger(entry.logIndex) || (entry.logIndex as number) < 0 ||
       typeof entry.transactionHash !== 'string' || !transactionHashPattern.test(entry.transactionHash)) return null
+    const parties: Partial<Pick<CustodyHistoryEntry, 'owner' | 'custodian' | 'outgoingCustodian' | 'incomingCustodian'>> = {}
+    for (const key of ['owner', 'custodian', 'outgoingCustodian', 'incomingCustodian'] as const) {
+      const address = entry[key]
+      if (address === undefined) continue
+      if (typeof address !== 'string' || !addressPattern.test(address)) return null
+      parties[key] = address
+    }
     const port = entry.port
     if (port !== undefined && (!isRecord(port) || !positiveId(port.cycle) ||
       (port.caseId !== undefined && !positiveId(port.caseId)) ||
       typeof port.evidence !== 'string' || !equipmentIdPattern.test(port.evidence))) return null
 
     history.push({
+      ...parties,
       type: eventTypes[entry.type as keyof typeof eventTypes],
       blockNumber: entry.blockNumber as number,
       logIndex: entry.logIndex as number,

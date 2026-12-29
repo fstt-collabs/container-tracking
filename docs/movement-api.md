@@ -7,12 +7,14 @@ Use the [pilot workflow](depot-to-terminal-reporting.md) with the local API thro
 | GET /api/containers/search?number=MSCU1234567 | none | 200 with containerNumber and equipmentId |
 | POST /api/movements | equipmentId, originId, destinationId, optional dispatchReference | 201 with a movement |
 | GET /api/containers/{equipmentId}/movements | none | 200 with a movements array, newest plan first |
-| POST /api/movements/{id}/reports | kind, occurredAt, optional evidenceReference | 201 with a report |
-| POST /api/reports/{id}/corrections | occurredAt, reason, optional evidenceReference | 201 with the new version |
+| POST /api/movements/{id}/reports | kind, occurredAt, optional evidenceReference and details | 201 with a report |
+| POST /api/reports/{id}/corrections | occurredAt, reason, optional evidenceReference and details | 201 with the new version |
 
 Supply exactly one number. Search trims spaces and ignores case. Use the returned equipmentId for the existing /containers/{equipmentId} detail link. Show each trip separately using its id, even when dispatch references repeat. For this pilot the origin is north-depot and the destination is rail-terminal.
 
 The server records the dispatcher, planning organization and creation time. Send movement and report IDs exactly as returned. Dispatch and evidence references are optional. The API trims surrounding whitespace, treats blank references as absent and rejects embedded control characters. A correction requires a nonblank reason.
+
+`details` is the employee's optional, nonblank description of the gate event. Each revision stores its own description. Include it again when correcting the time to retain it on the effective version. Signed partner reports exclude descriptions and correction reasons.
 
 ## Example for the container page
 

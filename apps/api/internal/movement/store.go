@@ -100,7 +100,7 @@ func (s *Store) List(ctx context.Context, equipment, registrationTx string) ([]M
 	rows, err := s.db.Query(ctx, `SELECT m.id::text,m.dispatch_reference,m.planned_by,m.planning_org,m.planned_at,
  m.origin_id,m.destination_id,m.mode,m.trip_reference,m.load_state,COALESCE(m.shared_leg_id::text,''),
 r.id::text,r.kind,r.occurred_at,r.recorded_at,r.facility_id,r.organization_id,
-r.author_id,r.evidence_reference,r.corrects_report_id::text,r.reason
+r.author_id,r.evidence_reference,r.corrects_report_id::text,r.reason,r.details
 FROM movements m LEFT JOIN gate_reports r ON m.id=r.movement_id
 WHERE m.registry=$1 AND m.equipment_id=$2 AND m.registration_tx=$3
 ORDER BY m.id DESC,r.id`, s.registry, equipment, registrationTx)
@@ -117,7 +117,7 @@ ORDER BY m.id DESC,r.id`, s.registry, equipment, registrationTx)
 		var r Report
 		if err := rows.Scan(&id, &ref, &planner, &organization, &plannedAt,
 			&origin, &destination, &mode, &trip, &loadState, &sharedLeg,
-			&reportID, &kind, &occurred, &recorded, &facility, &org, &author, &r.Evidence, &r.Corrects, &r.Reason); err != nil {
+			&reportID, &kind, &occurred, &recorded, &facility, &org, &author, &r.Evidence, &r.Corrects, &r.Reason, &r.Details); err != nil {
 			return nil, err
 		}
 		if len(result) == 0 || result[len(result)-1].ID != id {

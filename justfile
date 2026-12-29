@@ -9,6 +9,10 @@ demo:
 demo-sim:
     @node apps/web/e2e/organizations.mjs --present --sim
 
+# Show dashboard links, usernames, temporary passwords and employee actions
+accounts:
+    @node apps/web/demo/accounts.ts
+
 # Compare both organizations' live finalized blocks and votes
 network:
     @node apps/web/demo/network.ts

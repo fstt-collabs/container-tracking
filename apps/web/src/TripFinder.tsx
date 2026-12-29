@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { NativeSelect } from './components/ui/native-select'
 import { InputGroup, InputGroupAddon, InputGroupInput } from './components/ui/input-group'
 import { Badge } from './components/ui/badge'
+import { Pagination, usePages } from './Pagination'
 import type { Trip } from './checkpoints'
 import { checkpointLabels, findTrips, type TripFilter } from './trip-search'
 
@@ -17,11 +18,12 @@ export function TripFinder({ trips, currentId, onSelect }: {
   const [status, setStatus] = useState<TripFilter>('all')
   const [open, setOpen] = useState(false)
   const matches = findTrips(trips, query, status)
+  const results = usePages(matches, 5, `${status}:${query}`)
 
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild><Button variant="outline"><Search/>Find trip</Button></DialogTrigger>
     <DialogContent className="trip-finder">
-      <DialogHeader>
+      <DialogHeader icon={Search}>
         <DialogTitle>Find a trip</DialogTitle>
         <DialogDescription>Search by trip ID, reference, facility, mode or receipt.</DialogDescription>
       </DialogHeader>
@@ -36,13 +38,13 @@ export function TripFinder({ trips, currentId, onSelect }: {
             <option key={key} value={key}>{label}</option>)}
         </NativeSelect>
       </label>
-      <div className="tools">
-        <p role="status">{matches.length} of {trips.length} trips</p>
+      <div {...results.anchor} className="tools">
+        <p role="status">{matches.length} of {trips.length} {trips.length === 1 ? 'trip' : 'trips'}</p>
         <Button variant="ghost" onClick={() => { setQuery(''); setStatus('all') }}>Clear filters</Button>
       </div>
       {!matches.length && <p>No matches. Try another reference or clear the filters.</p>}
       <ul>
-        {matches.map(({ plan, evidence }) => <li key={plan.id}>
+        {results.items.map(({ plan, evidence }) => <li key={plan.id}>
           <Button variant="ghost" aria-current={plan.id === currentId ? 'true' : undefined}
             onClick={() => {
               if (currentId === plan.id || onSelect(plan.id)) setOpen(false)
@@ -56,6 +58,7 @@ export function TripFinder({ trips, currentId, onSelect }: {
           </Button>
         </li>)}
       </ul>
+      <Pagination label="Trips" controls={results.controls}/>
     </DialogContent>
   </Dialog>
 }

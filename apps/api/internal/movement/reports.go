@@ -11,6 +11,7 @@ import (
 )
 
 type Passage struct {
+	Details    *string   `json:"details"`
 	OccurredAt time.Time `json:"occurredAt"`
 	Evidence   *string   `json:"evidenceReference"`
 }
@@ -60,13 +61,20 @@ func (s *Store) appendVersion(ctx context.Context, actor Actor, active map[strin
 	if err := normalizeReference(&p.Evidence); err != nil {
 		return Report{}, err
 	}
+	if p.Details != nil {
+		details := strings.TrimSpace(*p.Details)
+		if details == "" || strings.ContainsRune(details, 0) {
+			return Report{}, ErrInvalid
+		}
+		p.Details = &details
+	}
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return Report{}, err
 	}
 	defer tx.Rollback(ctx)
 	var equipment, registrationTx, origin, destination string
-	r := Report{Kind: kind, OccurredAt: p.OccurredAt, Evidence: p.Evidence, Reason: reason, Author: actor.ID, Organization: actor.Organization, Facility: actor.Facility}
+	r := Report{Kind: kind, OccurredAt: p.OccurredAt, Evidence: p.Evidence, Details: p.Details, Reason: reason, Author: actor.ID, Organization: actor.Organization, Facility: actor.Facility}
 	if reason == nil {
 		err = tx.QueryRow(ctx, `SELECT id::text,equipment_id,registration_tx,origin_id,destination_id
 FROM movements WHERE registry=$1 AND id=$2`, s.registry, target).Scan(&r.MovementID, &equipment, &registrationTx, &origin, &destination)
@@ -96,9 +104,9 @@ WHERE m.registry=$1 AND r.id=$2 FOR UPDATE OF r`, s.registry, target).Scan(&r.Mo
 	// The unique indexes arbitrate even when concurrent requests target
 	// the same original or revision. A stale predecessor cannot branch.
 	err = tx.QueryRow(ctx, `INSERT INTO gate_reports
-(movement_id,kind,occurred_at,facility_id,organization_id,author_id,evidence_reference,corrects_report_id,reason)
-VALUES ($1::text::bigint,$2,$3,$4,$5,$6,$7,$8::text::bigint,$9)
-RETURNING id::text,recorded_at,occurred_at`, r.MovementID, r.Kind, r.OccurredAt, r.Facility, r.Organization, r.Author, r.Evidence, r.Corrects, r.Reason).Scan(&r.ID, &r.RecordedAt, &r.OccurredAt)
+(movement_id,kind,occurred_at,facility_id,organization_id,author_id,evidence_reference,corrects_report_id,reason,details)
+VALUES ($1::text::bigint,$2,$3,$4,$5,$6,$7,$8::text::bigint,$9,$10)
+RETURNING id::text,recorded_at,occurred_at`, r.MovementID, r.Kind, r.OccurredAt, r.Facility, r.Organization, r.Author, r.Evidence, r.Corrects, r.Reason, r.Details).Scan(&r.ID, &r.RecordedAt, &r.OccurredAt)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		switch pgErr.ConstraintName {

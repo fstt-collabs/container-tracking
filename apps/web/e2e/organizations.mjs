@@ -95,7 +95,9 @@ async function verify({ depotURL, carrierURL, depot, carrier, registry, signal }
     await uiLogin(page, 'gate-clerk', password)
     await page.getByRole('button', { name: 'Report gate-out' }).click()
     await page.getByLabel('Occurrence time').fill('2026-12-20T08:00:00')
+    await page.getByRole('textbox', { name: 'Description (optional)' }).fill('Seal checked at lane 4')
     await page.getByRole('button', { name: 'Save gate-out' }).click()
+    await expect(page.locator('.event-note')).toContainText('Seal checked at lane 4')
     await expect(page.getByRole('button', { name: 'Share gate-out' })).toBeVisible()
     await page.getByRole('button', { name: 'Share gate-out' }).click()
     await page.getByRole('button', { name: 'Prepare report package' }).click()
@@ -104,6 +106,7 @@ async function verify({ depotURL, carrierURL, depot, carrier, registry, signal }
     const envelope = JSON.parse(await packageInput.inputValue())
     assert.equal(envelope.report.sharedLegId, leg.sharedLegId)
     assert.ok(!JSON.stringify(envelope).includes('gate-clerk'))
+    assert.ok(!JSON.stringify(envelope).includes('Seal checked at lane 4'))
 
     const unapproved = structuredClone(envelope)
     unapproved.report.organizationId = 'unapproved'
@@ -188,6 +191,9 @@ async function verify({ depotURL, carrierURL, depot, carrier, registry, signal }
 }
 
 const directory = await mkdtemp(join(tmpdir(), 'portline-organizations-'))
+// The private parent stays 0700. Bind-mounted public files and per-node
+// directories must also be readable by the unprivileged container users.
+if (present) process.umask(0o022)
 const path = join(directory, 'directory.json')
 const depot = demoOrganization('North Depot')
 const carrier = demoOrganization('Intermodal Carrier')
@@ -225,7 +231,15 @@ try {
   if (chain.status === 'rejected') throw chain.reason
   const { registry, registered } = chain.value
   const demo = present && await import('../demo/presentation.ts')
-  const rpc = present && demo.execution(await stack.compose(['port', 'chain', '8545'], { capture: true }), controller.signal)
+  const binding = present && await stack.compose(['port', 'chain', '8545'], { capture: true })
+  const rpc = present && demo.execution(binding, controller.signal)
+  if (present) {
+    const key = await stack.compose(['exec', '-T', 'chain', 'cast', 'wallet', 'private-key',
+      'test test test test test test test test test test test junk', '5'], { capture: true })
+    assert.match(key, /^(?:0x)?[0-9a-fA-F]{64}$/)
+    // Parent directory is private; the container's unprivileged UID reads the mount.
+    await writeFile(join(directory, 'authority.key'), key, { mode: 0o444 })
+  }
   if (signed) {
     await demo.configure(directory, validators, registry.address, rpc)
     await stack.compose(['up', '--no-build', '-d', '--wait', ...validators])
@@ -242,8 +256,10 @@ try {
       '--from', registry.registrar, '--unlocked', registry.address, ...args], { capture: true })
     await admin('setPortAuthority(address,bool)', inspector, 'true')
     await admin('setPortTariff(uint32,uint32,uint64,uint64)', '3600', '7200', '120', '80')
-    await demo.seed({ depotURL, carrierURL, api, rpc, equipment, registry, signed, signal: controller.signal,
-      depotPassword: depot.password, carrierPassword: carrier.password })
+    const accounts = await demo.seed({ depotURL, carrierURL, api, rpc, equipment, registry, signed, signal: controller.signal,
+      depotPassword: depot.password, carrierPassword: carrier.password, compose: stack.compose, binding })
+    await writeFile(join(directory, `${stack.project}.txt`), accounts, { mode: 0o600 })
+    console.log(accounts)
   }
   if (serve) {
     if (!present) {

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
-import { ChevronDown, ChevronRight, Container as ContainerIcon, LogOut, Search, UserRound } from 'lucide-react'
+import { Link, NavLink } from 'react-router'
+import { Building2, ChevronDown, LayoutDashboard, Container as ContainerIcon, LogOut, Search, UserRound, Users } from 'lucide-react'
 import { ServiceStatus } from '../app/service-status'
 import type { Access } from './movement-api'
 import { Button } from './components/ui/button'
@@ -17,7 +17,7 @@ const labels = {
 }
 type Role = keyof typeof labels
 export type Session = Access & { role?: Role; account?: Account; serial: number }
-const Context = createContext<{ session: Session | null; org: Organization | null; open: () => void } | null>(null)
+const Context = createContext<{ session: Session | null; org: Organization | null; signingIn: boolean; open: () => void } | null>(null)
 
 export function useDemo() {
   const demo = useContext(Context)
@@ -30,9 +30,10 @@ export function DemoSession({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<Role>('OPS')
   const [message, setMessage] = useState('')
   const [modal, setModal] = useState<'role' | 'search' | 'members' | null>(null)
+  // Keep navigation waiting until the dialog has released its focus trap.
+  const [roleDialogActive, setRoleDialogActive] = useState(false)
   const [org, setOrg] = useState<Organization | null>(null)
   const serial = useRef(0)
-  const { pathname } = useLocation()
   useEffect(() => {
     let active = true
     organizationRequest<Organization>('').then(data => {
@@ -70,36 +71,38 @@ export function DemoSession({ children }: { children: ReactNode }) {
       }
     } })
   }
-  return <Context.Provider value={{ session, org, open: () => setModal('role') }}>
+  return <Context.Provider value={{ session, org, signingIn: modal === 'role' || roleDialogActive, open: () => setModal('role') }}>
     <header className="topbar"><div className="wrap flex items-center gap-4">
-      <Link to="/" className="brand" aria-label="Portline home">
+      <Link to={org ? '/dashboard' : '/'} className="brand" aria-label="Portline home">
         <svg viewBox="0 0 36 36" aria-hidden="true" width="35" fill="currentColor">
           <path d="m18 1 15 8.5L18 18 3 9.5Z"/><path d="m3 12 14 8v15L3 27Z" fill="#1847cb"/>
           <path d="m33 12-14 8v15l5-3v-5l9-5Z"/><path d="m27 27.7 6-3.5V27l-6 3.5Z"/>
         </svg>Portline
       </Link>
-      <nav className="flex items-center gap-3">
-        <Link to="/containers" className="flex items-center gap-2"><ContainerIcon size={17}/>Containers</Link>
-        <Link to="/dashboard">Dashboard</Link>
-        {pathname !== '/containers' && pathname !== '/dashboard' && <><ChevronRight size={15}/><span>Tracking</span></>}
+      <nav aria-label="Main" className="flex items-center gap-1">
+        <NavLink to="/dashboard"><LayoutDashboard size={17}/>Dashboard</NavLink>
+        <NavLink to="/containers"><ContainerIcon size={17}/>Containers</NavLink>
       </nav>
       <Button variant="outline" className="quick-search ml-auto" aria-label="Find a container" onClick={() => setModal('search')}>
         <Search/><span>Search containers…</span><Kbd>/</Kbd>
       </Button>
       <Button variant="ghost" className="account" onClick={() => setModal('role')}>
-        <span><UserRound/></span>{session?.account?.username ?? (session?.role ? labels[session.role] + ' · Switch' : org ? 'Sign in' : 'Demo access')}<ChevronDown/>
+        <span><UserRound/></span><div className="identity">{org && <small aria-hidden="true">{org.name}</small>}
+          {session?.account?.username ?? (session?.role ? labels[session.role] + ' · Switch' : org ? 'Sign in' : 'Demo access')}</div><ChevronDown/>
       </Button>
     </div></header>
     {modal === 'search' && <QuickSearch close={() => setModal(null)}/>}
     {modal === 'members' && session?.account?.role === 'admin' &&
       <OrganizationMembers token={session.token} close={() => setModal(null)}/>}
     <Dialog open={modal === 'role'} onOpenChange={open => !open && setModal(null)}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>{org?.name ?? 'Demo access'}</DialogTitle>
-          <DialogDescription>{org ? 'Use an account issued by this organization.' :
+      <DialogContent onOpenAutoFocus={() => setRoleDialogActive(true)} onCloseAutoFocus={() => setRoleDialogActive(false)}>
+        <DialogHeader icon={org ? Building2 : UserRound}><DialogTitle>{org?.name ?? 'Demo access'}</DialogTitle>
+          <DialogDescription>{session?.account ? `Signed in as ${session.account.username}` : org ? 'Sign in with your employee account.' :
             'Choose a workspace. Your token determines which actions the server allows.'}</DialogDescription></DialogHeader>
-        {org ? session?.account ? <div className="flex flex-wrap gap-2">
-          {session.account.role === 'admin' && <Button onClick={() => setModal('members')}>Manage employees</Button>}
+        {org ? session?.account ? <div className="grid gap-3">
+          <dl className="account-info"><dt>Role</dt><dd>{({admin:'Administrator',dispatch:'Dispatcher',reporter:'Facility reporter',reviewer:'Reviewer',adjudicator:'Port adjudicator'})[session.account.role]}</dd>
+            {session.account.facilityId && <><dt>Facility</dt><dd>{session.account.facilityId}</dd></>}</dl>
+          {session.account.role === 'admin' && <Button onClick={() => setModal('members')}><Users/>Manage employees</Button>}
           <Button variant="outline" onClick={() => change(null)}><LogOut/>Sign out</Button>
         </div> : <OrganizationLogin onLogin={(account, token) => credential(token, { account })}/> :
         <form className="grid gap-4" onSubmit={event => {

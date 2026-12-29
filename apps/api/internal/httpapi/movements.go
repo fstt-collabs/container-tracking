@@ -21,6 +21,7 @@ type Pilot struct {
 	Store      *movement.Store
 	Identities Identities
 	Org        *organization.Store
+	Authority  *organization.Authority
 }
 
 type pilotRequest struct {
@@ -99,6 +100,8 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 				pilotError(w, 409, "ambiguous", err.Error())
 			case errRetired:
 				pilotError(w, 409, "retired", err.Error())
+			case organization.ErrAuthorityPending, organization.ErrAuthorityReverted, organization.ErrAuthorityConflict:
+				pilotError(w, 409, "authority_conflict", err.Error())
 			default:
 				log.Printf("movement request: %v", err)
 				pilotError(w, 503, "unavailable", "Movement storage unavailable.")
@@ -120,6 +123,9 @@ func (p *Pilot) routes(router *http.ServeMux, a *finalityAPI, registry string, i
 		handle("GET /api/containers/{equipmentId}/shared-gates", p.sharedGates)
 		handle("POST /api/containers/{equipmentId}/shared-gates", p.importGate)
 		handle("GET /api/containers/{equipmentId}/shared-gates/{id}/{kind}", p.exportGate)
+		if p.Authority != nil {
+			handle("POST /api/containers/{equipmentId}/authority-actions", p.authorityAction)
+		}
 	}
 }
 
