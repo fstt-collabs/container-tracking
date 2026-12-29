@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 
+	"container-tracking/api/internal/chainrpc"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -29,25 +31,27 @@ type Lifecycle struct {
 // Event represents one finalized event emitted by the registry contract.
 // Fields that do not apply to an event type are nil.
 type Event struct {
-	Type              string  `json:"type"`
-	EquipmentID       string  `json:"equipmentId"`
-	Owner             *string `json:"owner,omitempty"`
-	Custodian         *string `json:"custodian,omitempty"`
-	OutgoingCustodian *string `json:"outgoingCustodian,omitempty"`
-	IncomingCustodian *string `json:"incomingCustodian,omitempty"`
-	Block             int64   `json:"blockNumber"`
-	LogIndex          int64   `json:"logIndex"`
-	Transaction       string  `json:"transactionHash"`
-	Party             *string `json:"party,omitempty"`
+	Type              string              `json:"type"`
+	EquipmentID       string              `json:"equipmentId"`
+	Owner             *string             `json:"owner,omitempty"`
+	Custodian         *string             `json:"custodian,omitempty"`
+	OutgoingCustodian *string             `json:"outgoingCustodian,omitempty"`
+	IncomingCustodian *string             `json:"incomingCustodian,omitempty"`
+	Block             int64               `json:"blockNumber"`
+	LogIndex          int64               `json:"logIndex"`
+	Transaction       string              `json:"transactionHash"`
+	Party             *string             `json:"party,omitempty"`
+	Port              *chainrpc.PortEvent `json:"port,omitempty"`
 }
 
 // HistoryEvent is the compact, ordered event representation returned by the detail API.
 type HistoryEvent struct {
-	Type            string  `json:"type"`
-	BlockNumber     int64   `json:"blockNumber"`
-	LogIndex        int64   `json:"logIndex"`
-	TransactionHash string  `json:"transactionHash"`
-	Party           *string `json:"party,omitempty"`
+	Type            string              `json:"type"`
+	BlockNumber     int64               `json:"blockNumber"`
+	LogIndex        int64               `json:"logIndex"`
+	TransactionHash string              `json:"transactionHash"`
+	Party           *string             `json:"party,omitempty"`
+	Port            *chainrpc.PortEvent `json:"port,omitempty"`
 }
 
 // ContainerDetail is the current finalized state and complete finalized event history.
@@ -143,7 +147,8 @@ func (i *Index) ReplaceProjection(
 	_, err = tx.Exec(ctx, `
 		ALTER TABLE container_events
 		ADD COLUMN IF NOT EXISTS custodian_address text,
-		ADD COLUMN IF NOT EXISTS party_address text
+		ADD COLUMN IF NOT EXISTS party_address text,
+		ADD COLUMN IF NOT EXISTS port_event jsonb
 	`)
 	if err != nil {
 		return nil, err
@@ -223,6 +228,7 @@ func (i *Index) ReplaceProjection(
 			"log_index",
 			"transaction_hash",
 			"party_address",
+			"port_event",
 		},
 		pgx.CopyFromSlice(len(events), func(n int) ([]any, error) {
 			e := events[n]
@@ -238,6 +244,7 @@ func (i *Index) ReplaceProjection(
 				e.LogIndex,
 				e.Transaction,
 				e.Party,
+				e.Port,
 			}, nil
 		}),
 	)
@@ -307,7 +314,8 @@ func (i *Index) Get(ctx context.Context, registry, equipmentID string) (Containe
 					'blockNumber', e.block_number,
 					'logIndex', e.log_index,
 					'transactionHash', e.transaction_hash,
-					'party', e.party_address
+					'party', e.party_address,
+					'port', e.port_event
 				) ORDER BY e.block_number, e.log_index)
 				FROM container_events e
 				WHERE e.registry = r.registry AND e.equipment_id = r.equipment_id

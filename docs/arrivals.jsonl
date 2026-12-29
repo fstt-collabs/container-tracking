@@ -1,0 +1,9 @@
+{"scenario":"vessel-arrivals","size":1,"trial":1,"height":5,"gas":106981,"executionMs":12.544681999992463,"finalityMs":28.984642999988864,"finalizedTPS":34.50102869993549}
+{"scenario":"vessel-arrivals","size":1,"trial":2,"height":7,"gas":106981,"executionMs":9.813104000000749,"finalityMs":23.228781000012532,"finalizedTPS":43.050042100765445}
+{"scenario":"vessel-arrivals","size":1,"trial":3,"height":9,"gas":106981,"executionMs":9.617897000003722,"finalityMs":21.788367000001017,"finalizedTPS":45.896050860532746}
+{"scenario":"vessel-arrivals","size":10,"trial":1,"height":11,"gas":1069690,"executionMs":122.844517000005,"finalityMs":145.31020800000988,"finalizedTPS":68.81828976529522}
+{"scenario":"vessel-arrivals","size":10,"trial":2,"height":13,"gas":1069810,"executionMs":63.555223000003025,"finalityMs":81.8612839999987,"finalizedTPS":122.15786891395642}
+{"scenario":"vessel-arrivals","size":10,"trial":3,"height":15,"gas":1069810,"executionMs":55.10605700001179,"finalityMs":69.70303600000625,"finalizedTPS":143.46577385810144}
+{"scenario":"vessel-arrivals","size":60,"trial":1,"height":17,"gas":6418860,"executionMs":131.64317100000335,"finalityMs":149.47605399999884,"finalizedTPS":401.40208678508776}
+{"scenario":"vessel-arrivals","size":60,"trial":2,"height":19,"gas":6418860,"executionMs":143.20252599999367,"finalityMs":159.1096649999963,"finalizedTPS":377.09839939642507}
+{"scenario":"vessel-arrivals","size":60,"trial":3,"height":21,"gas":6418860,"executionMs":171.35919600000489,"finalityMs":187.24070399999619,"finalizedTPS":320.44314467008854}

@@ -56,6 +56,13 @@ func (p *Pilot) orgRoutes(router *http.ServeMux) {
 	handle("GET /api/organization", false, func(_ *http.Request) (any, error) {
 		return map[string]string{"id": p.Org.ID, "name": p.Org.Members[p.Org.ID].Name}, nil
 	})
+	handle("GET /api/organization/directory", true, func(_ *http.Request) (any, error) {
+		names := make(map[string]string)
+		for id, member := range p.Org.Members {
+			names[id] = member.Name
+		}
+		return names, nil
+	})
 	handle("POST /api/organization/login", false, func(r *http.Request) (any, error) {
 		var input struct {
 			Username string `json:"username"`

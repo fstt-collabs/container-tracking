@@ -1,0 +1,47 @@
+x-validator: &validator
+  image: ${COMPOSE_PROJECT_NAME}-north
+  depends_on:
+    chain:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8091/status"]
+    interval: 2s
+    timeout: 3s
+    retries: 20
+
+services:
+  north:
+    <<: *validator
+    build:
+      context: .
+      dockerfile: docker/organizations.Dockerfile
+      target: demo-validator
+      args:
+        GO_IMAGE: golang:1.25.5-bookworm
+        NODE_IMAGE: node:26.15.0-bookworm-slim
+    volumes:
+      - ${DEMO_NETWORK_DIR:?}/north:/config:ro,z
+  south:
+    <<: *validator
+    volumes:
+      - ${DEMO_NETWORK_DIR:?}/south:/config:ro,z
+  east:
+    <<: *validator
+    volumes:
+      - ${DEMO_NETWORK_DIR:?}/east:/config:ro,z
+  west:
+    <<: *validator
+    volumes:
+      - ${DEMO_NETWORK_DIR:?}/west:/config:ro,z
+  api:
+    environment:
+      FINALITY_VALIDATOR_URL: http://north:8091
+      FINALITY_NETWORK_CONFIG: /run/network.json
+    volumes:
+      - ${DEMO_NETWORK_DIR:?}/network.json:/run/network.json:ro,z
+  carrier-api:
+    environment:
+      FINALITY_VALIDATOR_URL: http://south:8091
+      FINALITY_NETWORK_CONFIG: /run/network.json
+    volumes:
+      - ${DEMO_NETWORK_DIR:?}/network.json:/run/network.json:ro,z

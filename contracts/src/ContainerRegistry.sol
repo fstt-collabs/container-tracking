@@ -4,8 +4,9 @@ pragma solidity ^0.8.24;
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
+import {PortOperations} from "./PortOperations.sol";
 
-contract ContainerRegistry is ERC721 {
+contract ContainerRegistry is ERC721, PortOperations {
     struct Container {
         address custodian;
         address pendingCustodian;
@@ -132,6 +133,8 @@ contract ContainerRegistry is ERC721 {
         ) {
             revert InvalidCustodian();
         }
+        _checkPortCustody(equipmentId, incomingCustodian);
+        if (_portCycleActive(equipmentId) && container.pendingCustodian != address(0)) revert PortBlocked();
 
         address outgoingCustodian = container.custodian;
 
@@ -165,6 +168,7 @@ contract ContainerRegistry is ERC721 {
         if (state.held || (state.pickupParty != address(0) && state.pickupParty != msg.sender)) {
             revert PickupBlocked();
         }
+        _checkPortCustody(equipmentId, incomingCustodian);
 
         address outgoingCustodian = container.custodian;
 
@@ -212,10 +216,23 @@ contract ContainerRegistry is ERC721 {
 
     function retire(bytes32 equipmentId) external {
         Lifecycle storage state = ownedLifecycle(equipmentId);
+        if (_portCycleActive(equipmentId)) revert PortBlocked();
         state.retired = true;
         state.pickupParty = address(0);
         custody[equipmentId].pendingCustodian = address(0);
         emit LifecycleChanged(equipmentId, Action.Retired, msg.sender);
+    }
+
+    function _portAdministrator() internal view override returns (address) {
+        return REGISTRAR;
+    }
+
+    function _portParties(bytes32 equipmentId) internal view override
+        returns (address owner, address custodian, address pending, bool held, bool retired)
+    {
+        Container storage container = custody[equipmentId];
+        Lifecycle storage state = lifecycle[equipmentId];
+        return (_ownerOf(uint256(equipmentId)), container.custodian, container.pendingCustodian, state.held, state.retired);
     }
 
     function ownedLifecycle(bytes32 equipmentId) private view returns (Lifecycle storage state) {

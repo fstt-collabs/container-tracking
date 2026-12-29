@@ -4,8 +4,23 @@ import { Button } from './components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './components/ui/dialog'
 import { Input } from './components/ui/input'
 import { NativeSelect } from './components/ui/native-select'
-import type { CustodyHistoryView } from './custody-history-data'
-import { actions, encodeNumber, send, waitForFinality, type Action, type Wallet } from './wallet'
+import { latestPortMilestone, type CustodyHistoryView } from './custody-history-data'
+import { actions, encodeNumber, portActions, send, waitForFinality, type Action, type Wallet } from './wallet'
+import { EvidenceHash } from './EvidenceHash'
+import { portState } from './port-state'
+
+const portNext: Partial<Record<CustodyHistoryView['history'][number]['type'], Action[]>> = {
+  'vessel-arrived': ['terminalReceipt'],
+  'terminal-received': ['portStorage'],
+  'port-storage': ['portStorage', 'inspectionPassed', 'inspectionFailed'],
+  'port-inspection-failed': ['portStorage', 'inspectionPassed', 'inspectionFailed'],
+  'port-inspection-passed': ['inspectionPassed', 'inspectionFailed', 'authorizePortExit'],
+  'port-exit-authorized': ['portExit'],
+  'port-exited': ['portDelivery'],
+  'port-delivered': ['emptyReturn'],
+  'port-cycle-closed': ['vesselArrival'],
+}
+const caseActions = new Set<Action>(['qualifyPortCase', 'upholdPortCase', 'dismissPortCase'])
 
 export function WalletActions({ container, onFinalized }: { container?: CustodyHistoryView; onFinalized: (id: string) => void }) {
   const [open, setOpen] = useState(false)
@@ -20,14 +35,25 @@ export function WalletActions({ container, onFinalized }: { container?: CustodyH
   const choices: Action[] = ['proposeCustody', 'authorizePickup', lifecycle?.held ? 'clearHold' : 'placeHold', 'transferOwnership', 'retire']
   if (lifecycle?.pickupParty) choices.push('revokePickup')
   if (container?.pendingRecipient && !lifecycle?.held) choices.splice(1, 0, 'acceptCustody')
+  const port = container && latestPortMilestone(container.history)
+  const cases = container && portState(container)
+  if (!lifecycle?.held && !cases?.open.size) {
+    if (port) choices.push(...(portNext[port.type] ?? []))
+    else choices.push('vesselArrival')
+  }
+  if (port && port.type !== 'port-cycle-closed') choices.push('portIncident', 'portDispute')
+  if (cases?.open.size) {
+    if ([...cases.open.keys()].some(id => !cases.qualified.has(id))) choices.unshift('qualifyPortCase')
+    if ([...cases.open.keys()].some(id => cases.qualified.has(id))) choices.unshift('upholdPortCase', 'dismissPortCase')
+  }
   return <Dialog open={open} onOpenChange={value => {
     setOpen(value)
-    if (value && !pending) { setHash(''); setError(''); setAction(container ? 'proposeCustody' : 'register') }
+    if (value && !pending) { setHash(''); setError(''); setAction(container ? choices[0] : 'register') }
   }}>
     <DialogTrigger asChild><Button>{container ? <><WalletCards/>Wallet actions</> : <><Plus/>Register container</>}</Button></DialogTrigger>
-    <DialogContent>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle>{container ? 'Wallet actions' : 'Register container'}</DialogTitle>
-        <DialogDescription>Review and sign in your browser wallet on Anvil (31337). The registry checks your authority.</DialogDescription></DialogHeader>
+        <DialogDescription>Review and sign with the authorized wallet. The app checks the network before sending.</DialogDescription></DialogHeader>
       <form className="grid gap-4" onSubmit={async e => {
         e.preventDefault()
         if (pending || hash) return
@@ -39,7 +65,13 @@ export function WalletActions({ container, onFinalized }: { container?: CustodyH
         try {
           const id = container?.equipmentId ?? encodeNumber(String(form.get('number')))
           const wallet = (window as Window & { ethereum?: Wallet }).ethereum
-          const tx = await send(wallet, id, action, form.getAll('address').map(v => String(v).trim()), controller.signal)
+          const evidence = portActions.has(action) ? String(form.get('evidence')).trim() : ''
+          const tx = await send(wallet, id, action, form.getAll('address').map(v => String(v).trim()), controller.signal,
+            evidence ? {
+              evidence,
+              ...(caseActions.has(action) && { caseId: String(form.get('caseId')).trim() }),
+              ...(action === 'qualifyPortCase' && { severity: Number(form.get('severity')) }),
+            } : undefined)
           setHash(tx)
           await waitForFinality(wallet!, id, tx, controller.signal)
           if (!controller.signal.aborted) {
@@ -55,6 +87,9 @@ export function WalletActions({ container, onFinalized }: { container?: CustodyH
             {choices.map(key => <option key={key} value={key}>{actions[key][0]}</option>)}
           </NativeSelect></label> : <label>Container number<Input name="number" placeholder="MSCU1234567" required/></label>}
           {actions[action].slice(1).map(label => <label key={label}>{label}<Input name="address" required placeholder="0x…" pattern="0x[0-9a-fA-F]{40}"/></label>)}
+          {caseActions.has(action) && <label>Case ID<Input name="caseId" inputMode="numeric" required pattern="[1-9][0-9]*"/></label>}
+          {action === 'qualifyPortCase' && <label>Severity (1–3)<Input name="severity" type="number" min={1} max={3} required/></label>}
+          {portActions.has(action) && <EvidenceHash key={action}/>}
           {action === 'retire' && <p className="text-destructive">Retirement is permanent and prevents new handovers and trips.</p>}
         </fieldset>
         {hash && <code className="break-all text-xs">{hash}</code>}

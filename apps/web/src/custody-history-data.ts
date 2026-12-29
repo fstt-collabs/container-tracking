@@ -4,6 +4,7 @@ export type CustodyHistoryEntry = {
   logIndex: number
   transactionHash: string
   party?: string
+  port?: { cycle: string; caseId?: string; evidence: string }
   occurredAt?: string
 }
 
@@ -26,6 +27,20 @@ const eventTypes = {
   HoldCleared: 'hold-cleared',
   OwnershipTransferred: 'ownership-transferred',
   ContainerRetired: 'retired',
+  VesselArrived: 'vessel-arrived',
+  TerminalReceived: 'terminal-received',
+  PortStorageRecorded: 'port-storage',
+  PortInspectionPassed: 'port-inspection-passed',
+  PortInspectionFailed: 'port-inspection-failed',
+  PortExitAuthorized: 'port-exit-authorized',
+  PortExited: 'port-exited',
+  PortDeliveryConfirmed: 'port-delivered',
+  PortCycleClosed: 'port-cycle-closed',
+  PortIncidentReported: 'port-incident',
+  PortDisputeOpened: 'port-dispute',
+  PortCaseQualified: 'port-case-qualified',
+  PortCaseUpheld: 'port-case-upheld',
+  PortCaseDismissed: 'port-case-dismissed',
 } as const
 
 const addressPattern = /^0x[\da-f]{40}$/i
@@ -54,6 +69,10 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
       !Number.isSafeInteger(entry.blockNumber) || (entry.blockNumber as number) < 0 ||
       !Number.isSafeInteger(entry.logIndex) || (entry.logIndex as number) < 0 ||
       typeof entry.transactionHash !== 'string' || !transactionHashPattern.test(entry.transactionHash)) return null
+    const port = entry.port
+    if (port !== undefined && (!isRecord(port) || !positiveId(port.cycle) ||
+      (port.caseId !== undefined && !positiveId(port.caseId)) ||
+      typeof port.evidence !== 'string' || !equipmentIdPattern.test(port.evidence))) return null
 
     history.push({
       type: eventTypes[entry.type as keyof typeof eventTypes],
@@ -61,6 +80,7 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
       logIndex: entry.logIndex as number,
       transactionHash: entry.transactionHash,
       ...(entry.party && { party: entry.party }),
+      ...(port && { port: port as CustodyHistoryEntry['port'] }),
     })
   }
 
@@ -72,6 +92,14 @@ export function parseCustodyHistoryResponse(value: unknown, equipmentId: string)
     ...(value.pendingRecipient === undefined ? {} : { pendingRecipient: value.pendingRecipient }),
     history,
   }
+}
+
+function positiveId(value: unknown): value is string {
+  return typeof value === 'string' && /^[1-9]\d{0,19}$/.test(value)
+}
+
+export function latestPortMilestone(history: CustodyHistoryEntry[]) {
+  return orderedCustodyHistory(history).reverse().find(event => event.port && !event.port.caseId)
 }
 
 export function orderedCustodyHistory(history: CustodyHistoryEntry[]): CustodyHistoryEntry[] {

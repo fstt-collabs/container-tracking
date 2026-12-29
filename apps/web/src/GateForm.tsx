@@ -5,6 +5,7 @@ import type { Access } from './movement-api'
 import { displayTime, type Gate } from './movement-data'
 import { Input } from './components/ui/input'
 import { Textarea } from './components/ui/textarea'
+import { Button } from './components/ui/button'
 
 export function GateForm({ access, trip, kind, onSaved, reload }: {
   access: Access; trip: Trip; kind: Gate; onSaved: Saved; reload: () => void
@@ -26,6 +27,14 @@ export function GateForm({ access, trip, kind, onSaved, reload }: {
           defaultValue={current ? new Date(current.occurredAt).toISOString().slice(0, 19) : ''} /></label>
         <label>UTC offset<Input name="offset" required placeholder="+01:00" defaultValue="+00:00"/></label>
       </div>
+      {!current && <Button type="button" variant="outline" size="sm" onClick={event => {
+        const form = event.currentTarget.form!
+        const time = form.elements.namedItem('local') as HTMLInputElement
+        const offset = form.elements.namedItem('offset') as HTMLInputElement
+        time.valueAsNumber = Math.floor(Date.now() / 1000) * 1000
+        offset.value = '+00:00'
+        time.dispatchEvent(new Event('input', { bubbles: true }))
+      }}>Use current UTC time</Button>}
       <label>Evidence reference (optional)<Input name="evidence" defaultValue={current?.evidenceReference ?? ''}/></label>
       {current && <label>Correction reason<Textarea name="reason" required rows={2}/></label>}
     </SaveForm>

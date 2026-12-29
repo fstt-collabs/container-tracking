@@ -3,7 +3,9 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"container-tracking/api/internal/registration"
@@ -63,7 +65,13 @@ type registryAction struct {
 	Selector  string
 	Addresses int
 	ExtraWord string
+	Evidence  bool
+	CaseID    bool
+	Severity  bool
 }
+
+const trueWord = "0000000000000000000000000000000000000000000000000000000000000001"
+const falseWord = "0000000000000000000000000000000000000000000000000000000000000000"
 
 // Selectors are the Solidity ABI for ContainerRegistry. Every argument is static.
 var registryActions = map[string]registryAction{
@@ -76,6 +84,20 @@ var registryActions = map[string]registryAction{
 	"clearHold":         {Selector: "41f07bff", ExtraWord: strings.Repeat("0", 64)},
 	"transferOwnership": {Selector: "ef5d6bbb", Addresses: 1},
 	"retire":            {Selector: "1f2b6f23"},
+	"vesselArrival":     {Selector: "ab27abc3", Addresses: 2, Evidence: true},
+	"terminalReceipt":   {Selector: "e967a9c9", Evidence: true},
+	"portStorage":       {Selector: "4df960ad", Evidence: true},
+	"inspectionPassed":  {Selector: "44ea24f3", ExtraWord: trueWord, Evidence: true},
+	"inspectionFailed":  {Selector: "44ea24f3", ExtraWord: falseWord, Evidence: true},
+	"authorizePortExit": {Selector: "0d360838", Addresses: 1, Evidence: true},
+	"portExit":          {Selector: "5cbf8dea", Evidence: true},
+	"portDelivery":      {Selector: "3d0a7f30", Evidence: true},
+	"emptyReturn":       {Selector: "06847822", Evidence: true},
+	"portIncident":      {Selector: "9c4e73d6", ExtraWord: falseWord, Evidence: true},
+	"portDispute":       {Selector: "9c4e73d6", ExtraWord: trueWord, Evidence: true},
+	"qualifyPortCase":   {Selector: "750681b2", CaseID: true, Severity: true, Evidence: true},
+	"upholdPortCase":    {Selector: "8a81d3d2", CaseID: true, ExtraWord: trueWord, Evidence: true},
+	"dismissPortCase":   {Selector: "8a81d3d2", CaseID: true, ExtraWord: falseWord, Evidence: true},
 }
 
 func prepareTransaction(registry string) http.HandlerFunc {
@@ -94,6 +116,9 @@ func prepareTransaction(registry string) http.HandlerFunc {
 		var input struct {
 			Action    string   `json:"action"`
 			Addresses []string `json:"addresses"`
+			Evidence  string   `json:"evidence"`
+			CaseID    string   `json:"caseId"`
+			Severity  uint8    `json:"severity"`
 		}
 		if !decodeFinalityInput(w, r, &input) {
 			return
@@ -112,6 +137,38 @@ func prepareTransaction(registry string) http.HandlerFunc {
 			}
 			data += strings.Repeat("0", 24) + address[2:]
 		}
-		json.NewEncoder(w).Encode(map[string]string{"to": registry, "data": data + action.ExtraWord, "value": "0x0"})
+		if action.CaseID {
+			id, err := strconv.ParseUint(input.CaseID, 10, 64)
+			if err != nil || id == 0 {
+				finalityError(w, http.StatusBadRequest, errors.New("invalid port case ID"))
+				return
+			}
+			data += fmt.Sprintf("%064x", id)
+		} else if input.CaseID != "" {
+			finalityError(w, http.StatusBadRequest, errors.New("unexpected port case ID"))
+			return
+		}
+		if action.Severity {
+			if input.Severity == 0 || input.Severity > 3 {
+				finalityError(w, http.StatusBadRequest, errors.New("severity must be 1, 2, or 3"))
+				return
+			}
+			data += fmt.Sprintf("%064x", input.Severity)
+		} else if input.Severity != 0 {
+			finalityError(w, http.StatusBadRequest, errors.New("unexpected case severity"))
+			return
+		}
+		data += action.ExtraWord
+		if action.Evidence {
+			if !isHexWord(input.Evidence, 32) || input.Evidence[2:] == falseWord {
+				finalityError(w, http.StatusBadRequest, errors.New("a nonzero 32-byte evidence hash is required"))
+				return
+			}
+			data += strings.ToLower(input.Evidence[2:])
+		} else if input.Evidence != "" {
+			finalityError(w, http.StatusBadRequest, errors.New("unexpected evidence hash"))
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"to": registry, "data": data, "value": "0x0"})
 	}
 }

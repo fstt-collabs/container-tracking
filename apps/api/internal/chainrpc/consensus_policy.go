@@ -18,13 +18,13 @@ func (c Client) Classify(
 	ctx context.Context, block consensus.Block, registry string, change consensus.Change,
 ) (consensus.Mode, error) {
 	var logs []struct {
-		Address, BlockHash, BlockNumber string
-		Removed                         bool
-		Topics                          []string
+		Address, BlockHash, BlockNumber, Data string
+		Removed                               bool
+		Topics                                []string
 	}
 	err := c.call(ctx, "eth_getLogs", []any{map[string]any{
 		"address": registry, "blockHash": block.Hash,
-		"topics": []any{[]string{CustodyProposed, CustodyAccepted, Lifecycle}},
+		"topics": []any{[]string{CustodyProposed, CustodyAccepted, Lifecycle, PortOperation}},
 	}}, &logs)
 	if err != nil {
 		return consensus.Legacy, err
@@ -72,6 +72,14 @@ func (c Client) Classify(
 				if mode == consensus.Routine {
 					mode = consensus.Transfer
 				}
+			}
+		case PortOperation:
+			_, policy, _, err := DecodePortEvent(event.Topics, event.Data)
+			if err != nil {
+				return consensus.Legacy, err
+			}
+			if policy == consensus.Critical || (policy == consensus.Transfer && mode == consensus.Routine) {
+				mode = policy
 			}
 		default:
 			return consensus.Legacy, errors.New("unexpected registry event in consensus candidate")

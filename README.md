@@ -2,6 +2,21 @@
 
 Portline tracks reusable shipping containers across trips. See [Project scope](docs/scope.md) for the workflows and the division between the contract and off-chain data.
 
+## Demonstrate Portline
+
+For a hands-on demo, start the apps **before** showing your screen. With Docker Compose, Node 26 and `just`, run from the repository root:
+
+```sh
+git submodule update --init
+just demo
+```
+
+Open the two printed dashboards in your own browser. Sign in at North Depot as `gate-clerk` and at Intermodal Carrier as `admin` with the temporary passwords. Leave the terminal running in the background. Everything in the [employee walkthrough](docs/demonstration.md#hands-on-employee-workflow) happens in these two tabs. Ctrl+C removes the disposable environment.
+
+`just demo` uses four standalone signing processes. `just demo-sim` prepares the same data with a simulator in each API. Both use a local Anvil chain. `just up` remains the persistent development stack. `just results` shows saved measurements offline.
+
+See [demo paths and evaluation commands](docs/demonstration.md) and [component, sequence and deployment diagrams](docs/architecture.md).
+
 ## Run the stack
 
 Docker with Compose is required. `just` is optional; Go, Node, and Foundry run inside Docker.
@@ -139,3 +154,7 @@ Use the [end-to-end verification](docs/depot-to-terminal-e2e.md) to run the brow
 Follow the [container history walkthrough](docs/container-history-demo.md) to search by number, select a trip, report both gates and inspect corrections in the web app.
 
 Use the [movement API walkthrough](docs/movement-api.md#run-the-local-demo) to enable the five local identities, plan a road leg for a registered container and verify a late gate-in and its correction. Demo routes are disabled by default.
+
+## Port workflow and validator showcase
+
+Use the [port workflow walkthrough](docs/port-workflows.md) for vessel arrival through empty return, charges, and disputes. It also describes two opt-in demonstrations: an isolated Anvil/PostgreSQL port run and a whole-network simulator showcase for mode changes, validator faults, reputation, and quarantine. Neither run shares the general development chain or database.

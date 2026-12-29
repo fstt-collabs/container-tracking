@@ -9,6 +9,10 @@
     "test:e2e": "node e2e/run.mjs",
     "demo:organizations": "node e2e/organizations.mjs --serve",
     "test:organizations": "node e2e/organizations.mjs",
+    "test:port": "node e2e/port.mjs",
+    "test:walkthrough": "node e2e/port.mjs --browser",
+    "demo:port": "node e2e/port.mjs --browser --guided",
+    "evaluate:load": "node e2e/port.mjs --load",
     "test:unit": "node --experimental-strip-types --test \"test/*.test.mjs\""
   },
   "dependencies": {

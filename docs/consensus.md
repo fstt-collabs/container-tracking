@@ -24,11 +24,11 @@ When a registry address is configured, Go fetches registry logs for the candidat
 
 | Mode | Evidence in the candidate | Required votes |
 | --- | --- | --- |
-| **Routine** | Registration, empty blocks, and other blocks without a stronger registry event | More than half the eligible weight. Each eligible port has weight `1 + floor(reputation / 20)`. Automatic mode selects an online eligible proposer with a weighted draw seeded by the finalized hash and round. |
-| **Transfer** | Custody proposals and acceptances, pickup authorizations, or ownership changes | At least `ceil(2N/3)` distinct eligible ports, with a minimum of two. The current and incoming custodians still authorize the handover separately through the contract. |
-| **Critical** | Hold placement or clearance, retirement, multiple proposed recipients for the same container in one block, or a validator membership change | The greater of `floor(2N/3) + 1` and `ceil(4N/5)` distinct eligible ports, with a minimum of two. |
+| **Routine** | Registration, vessel arrival, storage, empty blocks, and other blocks without a stronger registry event | More than half the eligible weight. Each eligible port has weight `1 + floor(reputation / 20)`. Automatic mode selects an online eligible proposer with a weighted draw seeded by the finalized hash and round. |
+| **Transfer** | Custody proposals and acceptances, pickup authorizations, ownership changes, terminal receipt, passed inspections, delivery, and closure | At least `ceil(2N/3)` distinct eligible ports, with a minimum of two. The current and incoming custodians still authorize the handover separately through the contract. |
+| **Critical** | Hold placement or clearance, retirement, failed inspections, port-exit authorizations and exits, incident/dispute actions, conflicting recipients in one block, and validator membership changes | The greater of `floor(2N/3) + 1` and `ceil(4N/5)` distinct eligible ports, with a minimum of two. |
 
-`N` includes offline members and excludes ports in quarantine. With the default three ports, Transfer needs two and Critical needs all three. A failed or inconsistent log lookup pauses finality rather than falling back to Routine. The no-registry configuration and historical certificates retain the original strict two-thirds policy. Disputes, incidents, and port-exit approvals will need their own registry events before the classifier can recognize them directly.
+`N` includes offline members and excludes ports in quarantine. With the default three ports, Transfer needs two and Critical needs all three. A failed or inconsistent log lookup pauses finality rather than falling back to Routine. The no-registry configuration and historical certificates retain the original strict two-thirds policy. The [separate network showcase](port-workflows.md#whole-network-simulation-showcase) runs controlled fault scenarios without changing the development setup.
 
 ### Reputation and quarantine
 

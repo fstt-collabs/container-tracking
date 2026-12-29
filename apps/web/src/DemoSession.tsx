@@ -80,7 +80,8 @@ export function DemoSession({ children }: { children: ReactNode }) {
       </Link>
       <nav className="flex items-center gap-3">
         <Link to="/containers" className="flex items-center gap-2"><ContainerIcon size={17}/>Containers</Link>
-        {pathname !== '/containers' && <><ChevronRight size={15}/><span>Tracking</span></>}
+        <Link to="/dashboard">Dashboard</Link>
+        {pathname !== '/containers' && pathname !== '/dashboard' && <><ChevronRight size={15}/><span>Tracking</span></>}
       </nav>
       <Button variant="outline" className="quick-search ml-auto" aria-label="Find a container" onClick={() => setModal('search')}>
         <Search/><span>Search containers…</span><Kbd>/</Kbd>

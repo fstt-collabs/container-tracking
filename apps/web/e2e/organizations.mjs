@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
-import { mkdtemp, writeFile, unlink, rmdir } from 'node:fs/promises'
+import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium, expect } from '@playwright/test'
 import { finalizeThrough, waitForHealth } from './local-api.mjs'
 import { deployRegistry } from './registry.mjs'
 import { demoStack } from './stack.mjs'
@@ -14,7 +13,14 @@ const number = 'MSCU1234567'
 const equipment = '0x' + Buffer.from(number, 'ascii').toString('hex').padEnd(64, '0')
 const detailPath = '/containers/' + equipment
 const exchangePath = detailPath + '/shared-gates'
-const serve = process.argv.includes('--serve')
+const present = process.argv.includes('--present')
+const signed = present && !process.argv.includes('--sim')
+const serve = present || process.argv.includes('--serve')
+const validators = signed ? ['north', 'south', 'east', 'west'] : []
+const overlays = [overlay]
+if (present) overlays.push(fileURLToPath(new URL('../../../compose.presentation.yaml', import.meta.url)))
+if (signed) overlays.push(fileURLToPath(new URL('../../../compose.validators.yaml', import.meta.url)))
+const { chromium, expect } = serve ? {} : await import('@playwright/test')
 
 function demoOrganization(name) {
   const { privateKey } = generateKeyPairSync('ed25519')
@@ -189,13 +195,15 @@ const controller = new AbortController()
 const stop = () => controller.abort()
 process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
-const stack = demoStack(controller.signal, { extraCompose: overlay, overrides: {
+const stack = demoStack(controller.signal, { extraCompose: overlays, overrides: {
+  DEMO_NETWORK_DIR: directory, CONSENSUS_MODE: present ? 'auto' : 'manual',
   MOVEMENT_DEMO: 'false', CARRIER_WEB_PORT: '0', ORG_DIRECTORY_PATH: path,
   ORG_DEPOT_ADMIN_PASSWORD: depot.password, ORG_CARRIER_ADMIN_PASSWORD: carrier.password,
   ORG_DEPOT_REPORT_SEED: depot.seed, ORG_CARRIER_REPORT_SEED: carrier.seed,
 } })
 
 try {
+  if (present) console.log('Starting two isolated organizations. Preparing images and local Anvil…')
   await writeFile(path, JSON.stringify({
     network: 'portline-local',
     organizations: Object.fromEntries(Object.entries({ depot, carrier }).map(([id, { name, reportKeys }]) => [id, { name, reportKeys }])),
@@ -205,7 +213,7 @@ try {
     ],
   }))
   const [build, chain] = await Promise.allSettled([
-    stack.compose(['build', 'api', 'web']),
+    stack.compose(['build', ...(present ? ['--quiet'] : []), 'api', 'web', ...validators.slice(0, 1)]),
     (async () => {
       await stack.startInfrastructure('carrier-db')
       const registry = await deployRegistry(stack.compose)
@@ -216,20 +224,41 @@ try {
   if (build.status === 'rejected') throw build.reason
   if (chain.status === 'rejected') throw chain.reason
   const { registry, registered } = chain.value
+  const demo = present && await import('../demo/presentation.ts')
+  const rpc = present && demo.execution(await stack.compose(['port', 'chain', '8545'], { capture: true }), controller.signal)
+  if (signed) {
+    await demo.configure(directory, validators, registry.address, rpc)
+    await stack.compose(['up', '--no-build', '-d', '--wait', ...validators])
+  }
   await stack.startApplication(registry.address, { prebuilt: true, services: ['carrier-api', 'carrier-web'] })
   const [depotURL, carrierURL] = await Promise.all([stack.webURL(), stack.webURL('carrier-web')])
   await Promise.all([depotURL, carrierURL].map(async base => {
     await waitForHealth(base, controller.signal)
-    await finalizeThrough(base, registered.blockNumber, controller.signal)
+    if (!present) await finalizeThrough(base, registered.blockNumber, controller.signal)
   }))
+  if (present) {
+    const [, , , , , inspector] = await rpc('eth_accounts')
+    const admin = (...args) => stack.compose(['exec', '-T', 'chain', 'cast', 'send', '--rpc-url', 'http://127.0.0.1:8545',
+      '--from', registry.registrar, '--unlocked', registry.address, ...args], { capture: true })
+    await admin('setPortAuthority(address,bool)', inspector, 'true')
+    await admin('setPortTariff(uint32,uint32,uint64,uint64)', '3600', '7200', '120', '80')
+    await demo.seed({ depotURL, carrierURL, api, rpc, equipment, registry, signed, signal: controller.signal,
+      depotPassword: depot.password, carrierPassword: carrier.password })
+  }
   if (serve) {
-    console.log(`North Depot: ${depotURL}${detailPath}\n  admin / ${depot.password}`)
-    console.log(`Intermodal Carrier: ${carrierURL}${detailPath}\n  admin / ${carrier.password}`)
-    console.log(`Registry: ${registry.address} on ${await stack.compose(['port', 'chain', '8545'], { capture: true })}`)
-    console.log(`Demo custodian: ${registry.outgoing}\nDemo recipient: ${registry.incoming}`)
+    if (!present) {
+      console.log(`North Depot: ${depotURL}${detailPath}\n  admin / ${depot.password}`)
+      console.log(`Intermodal Carrier: ${carrierURL}${detailPath}\n  admin / ${carrier.password}`)
+      console.log(`Registry: ${registry.address} on ${await stack.compose(['port', 'chain', '8545'], { capture: true })}`)
+      console.log(`Demo custodian: ${registry.outgoing}\nDemo recipient: ${registry.incoming}`)
+    }
     console.log('Press Ctrl+C to stop and remove the disposable stack.')
     if (!controller.signal.aborted) {
-      await new Promise(resolve => controller.signal.addEventListener('abort', resolve, { once: true }))
+      // Signal handlers alone don't keep Node's event loop alive.
+      const keepAlive = setInterval(() => {}, 60_000)
+      try {
+        await new Promise(resolve => controller.signal.addEventListener('abort', resolve, { once: true }))
+      } finally { clearInterval(keepAlive) }
     }
   } else {
     await verify({ depotURL, carrierURL, depot, carrier, registry, signal: controller.signal })
@@ -237,7 +266,7 @@ try {
 } catch (error) {
   if (!controller.signal.aborted) {
     console.error(error)
-    await stack.compose(['logs', '--no-color', '--tail', '20', 'api', 'web', 'carrier-api', 'carrier-web']).catch(() => {})
+    await stack.compose(['logs', '--no-color', '--tail', '20', 'api', 'web', 'carrier-api', 'carrier-web', ...validators]).catch(() => {})
     process.exitCode = 1
   }
 } finally {
@@ -245,8 +274,7 @@ try {
     console.error(error.message)
     process.exitCode = 1
   })
-  await unlink(path)
-  await rmdir(directory)
+  await rm(directory, { recursive: true, force: true })
   process.off('SIGINT', stop)
   process.off('SIGTERM', stop)
 }

@@ -70,7 +70,7 @@ Set these variables on that organization's **Go API process**:
 | `CHAIN_RPC_URL` | The API's execution-chain RPC. |
 | `CONTAINER_REGISTRY_ADDRESS` | The same registry address configured in the network. |
 
-With both finality variables set, the API verifies each certificate against the public keys and rechecks the block and event policy against its execution RPC before updating the finalized container view. Its simulation controls are disabled. The checked-in Compose demos continue using their simulator configuration, and browser wallet writes still target the local Anvil chain.
+With both finality variables set, the API verifies each certificate against the public keys and rechecks the block and event policy against its execution RPC before updating the finalized container view. Its simulation controls are disabled. `just demo` configures this connection for two organizations and four local validator containers. `just demo-sim` runs the same business scenario with simulated finality. Browser wallets check the chain ID served by the organization's API.
 
 ## Prototype boundaries
 
