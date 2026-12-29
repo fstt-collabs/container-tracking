@@ -25,7 +25,7 @@ async function expectCustody(page, container) {
   const custody = page.getByRole('region', { name: 'Finalized custody' })
   const current = custody.getByText('Current custodian', { exact: true })
   await expect(current.locator('xpath=following-sibling::dd[1]')).toHaveText(container.custodian)
-  await expect(custody.getByText(container.owner, { exact: true })).toBeVisible()
+  await expect(custody.locator('dl').getByText(container.owner, { exact: true })).toBeVisible()
   await expect(custody.getByText('Pending recipient', { exact: true })).toHaveCount(0)
 
   const entries = custody.getByRole('list', { name: 'Ordered custody history' }).getByRole('listitem')
@@ -34,9 +34,10 @@ async function expectCustody(page, container) {
   for (const [index, receipt] of container.history.entries()) {
     const entry = entries.nth(index)
     await expect(entry.getByRole('heading', { name: titles[index] })).toBeVisible()
-    await expect(entry.locator('code')).toHaveText([
+    await expect(entry.locator('summary code, .receipt > p code, .receipt > .history-value code')).toHaveText([
       String(receipt.blockNumber), String(receipt.logIndex), receipt.transactionHash,
     ])
+    if (index > 0) await expect(entry.locator('.receipt > div:not(.history-value) code').last()).toHaveText(container.custodian)
   }
 }
 
@@ -316,7 +317,7 @@ test('dispatch plans a sea leg and the destination reports arrival and maintenan
   await reports.getByText('Record milestone').click()
   await reports.getByRole('combobox', { name: 'Milestone' }).selectOption('maintenance_started')
   await reports.getByLabel('Milestone time').fill('2026-12-09T12:00:00')
-  await reports.getByLabel('Details (optional)').fill('Check door hinges')
+  await reports.locator('[name=details]').filter({ visible: true }).fill('Check door hinges')
   const op = await submitForm(page, 'Save milestone', `/api/containers/${equipmentId}/operations`)
   expect(op).toMatchObject({ kind: 'maintenance_started', facilityId: 'sea-terminal', tripReference: 'SEA-07' })
   await page.getByRole('tab', { name: 'Operations' }).click()
@@ -337,6 +338,74 @@ test('quick search opens a finalized container using the keyboard', async ({ pag
   await expect(page).toHaveURL(url => url.pathname === '/containers/' + equipmentId)
 })
 
+test('registry aligns address markers and opens the full registration record', async ({ page }) => {
+  const { number, equipmentId } = fixture()
+  await page.goto('/containers')
+  const record = page.getByRole('button', { name: `View record for ${number}` })
+  await expect(record).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1366, 768, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    const offsets = await page.locator('.wallet-id, .registration').evaluateAll(items => {
+      const center = node => {
+        const { y, height } = node.getBoundingClientRect()
+        return y + height / 2
+      }
+      return items.map(item => Math.abs(center(item.firstElementChild) - center(item.lastElementChild)))
+    })
+    expect(offsets.length).toBeGreaterThanOrEqual(3)
+    expect(Math.max(...offsets)).toBeLessThan(1)
+  }
+  await record.click()
+  await expect(page.getByRole('dialog').getByText(equipmentId, { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(record).toBeFocused()
+})
+
+test('registry pages follow the active filter and sort order', async ({ page }) => {
+  await page.route('**/api/containers', async route => {
+    const response = await route.fetch()
+    const data = await response.json()
+    const containers = Array.from({ length: 41 }, (_, i) => ({
+      ...data.containers[0], blockNumber: i + 1, lifecycle: { held: i === 40, retired: false },
+      equipmentId: '0x' + Buffer.from(`MSCU${1234500 + i}`).toString('hex').padEnd(64, '0'),
+    }))
+    await route.fulfill({ json: { ...data, containers } })
+  })
+  await page.goto('/containers')
+  const pager = page.getByRole('navigation', { name: 'Registry pages' })
+  await expect(page.locator('tbody tr')).toHaveCount(10)
+  await pager.getByRole('button', { name: 'Last page' }).click()
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await expect(page.locator('tbody')).toContainText('MSCU1234540')
+  await page.getByRole('button', { name: 'Block', exact: true }).click()
+  await expect(pager).toContainText('Page 1 of 5')
+  await expect(page.locator('tbody tr').first()).toContainText('MSCU1234540')
+  await pager.getByRole('button', { name: 'Next page' }).click()
+  await page.getByRole('button', { name: /On hold/ }).click()
+  await expect(pager).toHaveCount(0)
+  await expect(page.locator('tbody')).toContainText('MSCU1234540')
+})
+
+test('timeline pages reset on filtering and show named facilities on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto('/?example=1')
+  const pager = page.getByRole('navigation', { name: 'Timeline pages' })
+  const events = page.locator('.event-trigger')
+  await expect(events).toHaveCount(8)
+  await pager.getByRole('button', { name: 'Next page' }).click()
+  await expect(events).toHaveCount(2)
+  await events.first().click()
+  await expect(page.locator('.evidence')).toBeVisible()
+  await page.getByRole('tab', { name: 'Custody' }).click()
+  await expect(pager).toHaveCount(0)
+  await page.getByRole('tab', { name: 'All events' }).click()
+  await expect(pager).toContainText('Page 1 of 2')
+  await expect(page.locator('.overview')).toContainText('Port of Valencia')
+  await expect(page.locator('.overview')).toContainText('Port of Genoa')
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
 test('mobile registry and restricted timeline keep data and access controls in reach', async ({ page }) => {
   const { number } = fixture()
   await page.setViewportSize({ width: 360, height: 780 })
@@ -350,8 +419,8 @@ test('mobile registry and restricted timeline keep data and access controls in r
   await page.getByRole('tabpanel').getByRole('button', { name: 'Access reports' }).click()
   await expect(page.getByRole('dialog', { name: 'Demo access' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.getByRole('link', { name: 'Facility reports' }).click()
-  await expect(page.getByRole('region', { name: 'Facility reports' })).toBeInViewport()
+  await page.getByRole('button', { name: 'Facility reports' }).click()
+  await expect(page.getByRole('dialog', { name: 'Demo access' })).toBeVisible()
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
@@ -365,6 +434,9 @@ test('mobile sample allows filtering, sorting and inspecting evidence', async ({
   await expect(page.getByRole('button', { name: /Vessel departed/ })).toHaveCount(0)
   await page.getByText('Newest first').click()
   await expect(page.locator('.event-title').first()).toContainText('Container registered')
-  await page.getByRole('button', { name: 'Expand illustrative route map' }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('link', { name: 'Journey overview' }).click()
+  const overview = page.locator('#overview')
+  await expect(overview).toBeInViewport()
+  await expect(overview.locator('.stop').first()).toContainText(/Port of Valencia.*Gate-out.*17 Jun/)
+  await expect(overview.locator('.stop').last()).toContainText(/Port of Genoa.*Gate-in.*Pending/)
 })

@@ -40,6 +40,7 @@ type Entry = {
   local: string
   offset: string
   evidence: string
+  details?: string
   correction?: { id: string; reason: string }
 }
 
@@ -50,6 +51,7 @@ export async function fileGate(access: Access, entry: Entry, signal: AbortSignal
   const result = await pilotRequest(access, path, signal, {
     occurredAt: occurrence(entry.local, entry.offset),
     evidenceReference: entry.evidence.trim() || undefined,
+    details: entry.details?.trim() || undefined,
     ...(correction ? { reason: correction.reason.trim() } : { kind }),
   }, fetcher)
   if (!validReport(result) || result.kind !== kind || result.movementId !== tripId

@@ -100,6 +100,59 @@ var registryActions = map[string]registryAction{
 	"dismissPortCase":   {Selector: "8a81d3d2", CaseID: true, ExtraWord: falseWord, Evidence: true},
 }
 
+type transactionInput struct {
+	Action    string   `json:"action"`
+	Addresses []string `json:"addresses"`
+	Evidence  string   `json:"evidence"`
+	CaseID    string   `json:"caseId"`
+	Severity  uint8    `json:"severity"`
+}
+
+func transactionData(equipment string, input transactionInput) (string, error) {
+	if !isHexWord(equipment, 32) || equipment == "0x"+strings.Repeat("0", 64) {
+		return "", errors.New("invalid equipment ID")
+	}
+	action, ok := registryActions[input.Action]
+	if !ok || len(input.Addresses) != action.Addresses {
+		return "", errors.New("unknown action or wrong number of addresses")
+	}
+	data := "0x" + action.Selector + equipment[2:]
+	for _, address := range input.Addresses {
+		address = strings.ToLower(address)
+		if !isHexWord(address, 20) || address == zeroAddress {
+			return "", errors.New("invalid wallet address")
+		}
+		data += strings.Repeat("0", 24) + address[2:]
+	}
+	if action.CaseID {
+		id, err := strconv.ParseUint(input.CaseID, 10, 64)
+		if err != nil || id == 0 {
+			return "", errors.New("invalid port case ID")
+		}
+		data += fmt.Sprintf("%064x", id)
+	} else if input.CaseID != "" {
+		return "", errors.New("unexpected port case ID")
+	}
+	if action.Severity {
+		if input.Severity == 0 || input.Severity > 3 {
+			return "", errors.New("severity must be 1, 2, or 3")
+		}
+		data += fmt.Sprintf("%064x", input.Severity)
+	} else if input.Severity != 0 {
+		return "", errors.New("unexpected case severity")
+	}
+	data += action.ExtraWord
+	if action.Evidence {
+		if !isHexWord(input.Evidence, 32) || input.Evidence[2:] == falseWord {
+			return "", errors.New("a nonzero 32-byte evidence hash is required")
+		}
+		data += strings.ToLower(input.Evidence[2:])
+	} else if input.Evidence != "" {
+		return "", errors.New("unexpected evidence hash")
+	}
+	return data, nil
+}
+
 func prepareTransaction(registry string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -108,65 +161,13 @@ func prepareTransaction(registry string) http.HandlerFunc {
 			finalityError(w, http.StatusServiceUnavailable, errors.New("container registry is not configured"))
 			return
 		}
-		equipment := strings.ToLower(r.PathValue("equipmentId"))
-		if !isHexWord(equipment, 32) || equipment == "0x"+strings.Repeat("0", 64) {
-			finalityError(w, http.StatusBadRequest, errors.New("invalid equipment ID"))
-			return
-		}
-		var input struct {
-			Action    string   `json:"action"`
-			Addresses []string `json:"addresses"`
-			Evidence  string   `json:"evidence"`
-			CaseID    string   `json:"caseId"`
-			Severity  uint8    `json:"severity"`
-		}
+		var input transactionInput
 		if !decodeFinalityInput(w, r, &input) {
 			return
 		}
-		action, ok := registryActions[input.Action]
-		if !ok || len(input.Addresses) != action.Addresses {
-			finalityError(w, http.StatusBadRequest, errors.New("unknown action or wrong number of addresses"))
-			return
-		}
-		data := "0x" + action.Selector + equipment[2:]
-		for _, address := range input.Addresses {
-			address = strings.ToLower(address)
-			if !isHexWord(address, 20) || address == zeroAddress {
-				finalityError(w, http.StatusBadRequest, errors.New("invalid wallet address"))
-				return
-			}
-			data += strings.Repeat("0", 24) + address[2:]
-		}
-		if action.CaseID {
-			id, err := strconv.ParseUint(input.CaseID, 10, 64)
-			if err != nil || id == 0 {
-				finalityError(w, http.StatusBadRequest, errors.New("invalid port case ID"))
-				return
-			}
-			data += fmt.Sprintf("%064x", id)
-		} else if input.CaseID != "" {
-			finalityError(w, http.StatusBadRequest, errors.New("unexpected port case ID"))
-			return
-		}
-		if action.Severity {
-			if input.Severity == 0 || input.Severity > 3 {
-				finalityError(w, http.StatusBadRequest, errors.New("severity must be 1, 2, or 3"))
-				return
-			}
-			data += fmt.Sprintf("%064x", input.Severity)
-		} else if input.Severity != 0 {
-			finalityError(w, http.StatusBadRequest, errors.New("unexpected case severity"))
-			return
-		}
-		data += action.ExtraWord
-		if action.Evidence {
-			if !isHexWord(input.Evidence, 32) || input.Evidence[2:] == falseWord {
-				finalityError(w, http.StatusBadRequest, errors.New("a nonzero 32-byte evidence hash is required"))
-				return
-			}
-			data += strings.ToLower(input.Evidence[2:])
-		} else if input.Evidence != "" {
-			finalityError(w, http.StatusBadRequest, errors.New("unexpected evidence hash"))
+		data, err := transactionData(strings.ToLower(r.PathValue("equipmentId")), input)
+		if err != nil {
+			finalityError(w, http.StatusBadRequest, err)
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]string{"to": registry, "data": data, "value": "0x0"})

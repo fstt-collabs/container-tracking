@@ -64,6 +64,7 @@ type Movement struct {
 }
 
 type Report struct {
+	Details      *string   `json:"details,omitempty"`
 	ID           string    `json:"id"`
 	MovementID   string    `json:"movementId"`
 	Kind         string    `json:"kind"`

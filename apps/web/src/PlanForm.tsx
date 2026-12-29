@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Input } from './components/ui/input'
 import { NativeSelect } from './components/ui/native-select'
 import { Textarea } from './components/ui/textarea'
-import { EntryForm, SaveForm, type Saved } from './SaveForm'
+import { CurrentTime, EntryForm, SaveForm, type Saved } from './SaveForm'
 import { occurrence, planLeg } from './movement-writes'
 import { pilotRequest, PilotError, type Access } from './movement-api'
 import type { Facility } from './movement-data'
@@ -40,6 +40,7 @@ export function PlanForm({ access, equipmentId, facilities, ...controls }: Props
 }
 
 export function MilestoneForm({ access, equipmentId, reference, ...controls }: Props & { reference?: string }) {
+  const [damage, setDamage] = useState(false)
   return <EntryForm label="Record milestone">
     <SaveForm {...controls} title="Milestone" submit={async (f, signal) => {
       const result = await pilotRequest(access, `/containers/${equipmentId}/operations`, signal, {
@@ -50,14 +51,19 @@ export function MilestoneForm({ access, equipmentId, reference, ...controls }: P
       if (!validOperation(result) || result.kind !== field(f, 'kind')) throw new PilotError('uncertain', 'Reload to verify the saved milestone.')
       return ''
     }}>
-      <label>Milestone<NativeSelect name="kind">{Object.entries(milestones).map(([key, label]) =>
+      <label>Milestone<NativeSelect name="kind" onChange={e => setDamage(e.target.value === 'damage_reported')}>{Object.entries(milestones).map(([key, label]) =>
         <option key={key} value={key}>{label}</option>)}</NativeSelect></label>
       <div className="time-fields">
         <label>Milestone time<Input name="local" required type="datetime-local" step="1"/></label>
         <label>Time offset<Input name="offset" required defaultValue="+00:00"/></label>
       </div>
+      <CurrentTime/>
       <label>Trip reference (optional)<Input name="trip" defaultValue={reference}/></label>
-      <label>Details (optional)<Textarea name="details"/></label>
+      <label>{damage ? 'Damage description (optional)' : 'Description (optional)'}
+        <Textarea name="details" rows={3} placeholder={damage
+          ? 'Which part is damaged? Describe the extent, seal condition and any precautions taken.'
+          : 'What did you observe? Include any follow-up for the next shift.'}/></label>
+      {access.organization && <p className="hint">This note appears on your organization’s timeline. It stays out of shared gate reports.</p>}
       <label>Milestone evidence (optional)<Input name="evidence"/></label>
     </SaveForm>
   </EntryForm>

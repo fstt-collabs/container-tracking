@@ -8,6 +8,7 @@ import { latestPortMilestone, type CustodyHistoryView } from './custody-history-
 import { actions, encodeNumber, portActions, send, waitForFinality, type Action, type Wallet } from './wallet'
 import { EvidenceHash } from './EvidenceHash'
 import { portState } from './port-state'
+import { containerNumber } from './movement-data'
 
 const portNext: Partial<Record<CustodyHistoryView['history'][number]['type'], Action[]>> = {
   'vessel-arrived': ['terminalReceipt'],
@@ -52,8 +53,8 @@ export function WalletActions({ container, onFinalized }: { container?: CustodyH
   }}>
     <DialogTrigger asChild><Button>{container ? <><WalletCards/>Wallet actions</> : <><Plus/>Register container</>}</Button></DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto">
-      <DialogHeader><DialogTitle>{container ? 'Wallet actions' : 'Register container'}</DialogTitle>
-        <DialogDescription>Review and sign with the authorized wallet. The app checks the network before sending.</DialogDescription></DialogHeader>
+      <DialogHeader icon={WalletCards}><DialogTitle>{container ? 'Wallet actions' : 'Register container'}</DialogTitle>
+        <DialogDescription>{container ? `Choose an action for ${containerNumber(container.equipmentId) ?? 'this container'}.` : 'Assign the initial owner and custodian. They can use different wallets.'}</DialogDescription></DialogHeader>
       <form className="grid gap-4" onSubmit={async e => {
         e.preventDefault()
         if (pending || hash) return
@@ -92,6 +93,7 @@ export function WalletActions({ container, onFinalized }: { container?: CustodyH
           {portActions.has(action) && <EvidenceHash key={action}/>}
           {action === 'retire' && <p className="text-destructive">Retirement is permanent and prevents new handovers and trips.</p>}
         </fieldset>
+        <p className="form-note"><WalletCards size={17}/>Sign with the authorized wallet. Portline checks the network before submitting.</p>
         {hash && <code className="break-all text-xs">{hash}</code>}
         {error && <p role="alert">{error}</p>}
         <Button variant={action === 'retire' ? 'destructive' : 'default'} disabled={pending || !!hash}>

@@ -1,4 +1,10 @@
 services:
+  api:
+    environment:
+      ORG_AUTHORITY_KEY_FILE: /run/portline/authority.key
+      ORG_AUTHORITY_CHAIN_ID: "31337"
+    volumes:
+      - ${DEMO_NETWORK_DIR}/authority.key:/run/portline/authority.key:ro,z
   web:
     labels:
       portline.presentation: depot

@@ -4,22 +4,29 @@ Run commands from the repository root after [initial setup](../README.md#demonst
 
 ## Hands-on employee workflow
 
-**Before presenting:** Start `just demo`. Open the printed North Depot and Intermodal Carrier dashboard URLs in separate tabs. Use the temporary passwords to sign in as `gate-clerk` at North Depot and `admin` at Intermodal Carrier. Keep the credentials off the projected screen. Sessions are held in memory, so use the dashboard's Refresh button instead of reloading the tab. No browser extension, Playwright installation, or terminal interaction is needed during the walkthrough.
+**Before presenting:** Start `just demo`. Open the printed North Depot and Intermodal Carrier dashboard URLs in separate tabs. Sign in as `gate-clerk` at North Depot and `admin` at Intermodal Carrier using `password123`. Sessions are held in memory, so use the dashboard's Refresh button instead of reloading the tab. No browser extension, Playwright installation, or terminal interaction is needed during the employee walkthrough.
+
+To demonstrate dispute resolution, sign in at North Depot as `adjudicator` and use **Facility reports → Port authority actions**. The server submits the transactions with the port authority wallet.
 
 1. **Start on the North Depot dashboard.** Four containers share the same registry. `MSCU1234568` has a failed inspection and open dispute. Show the Critical certificate and its four signers. `MSCU1234569` is in storage, and `MSCU1234570` awaits custody acceptance.
-2. **Open RETURN-42 on MSCU1234567.** The previous port cycle closed with 120 demurrage and 80 detention units. A dispatcher has planned a separate road trip for the empty container. The route is private to North Depot.
+2. **Open RETURN-42 on MSCU1234567.** The previous port cycle closed with 120 demurrage and 80 detention units. A dispatcher has planned a separate road trip for the empty container. Scroll to the timeline for the depot’s intake, inspection and allocation notes. The carrier keeps its own booking notes. Expand a registry event to see its block, log index and transaction hash.
 3. **File the gate report.** Choose **Facility reports → Report gate-out → Use current UTC time → Save gate-out**. The clerk records a local observation. The NFT owner and blockchain custodian stay the same.
-4. **Share with the carrier.** Select **Share gate-out → Prepare report package**. Copy the complete package. Switch to the carrier tab, open `MSCU1234567` and choose **Facility reports → Import partner report**. Paste and save. Find **Partner gate-out reported** and **Verified signature** on the timeline. Neither the clerk's login nor the depot's entire private trip history was transferred.
+4. **Share with the carrier.** Select **Share gate-out → Prepare report package → Copy package**. Switch to the carrier tab, open `MSCU1234567` and choose **Facility reports → Import partner report**. Paste and save. Find **Partner gate-out reported** and **Verified signature** on the timeline. Neither the clerk's login nor the depot's entire private trip history was transferred.
 5. **Optional:** In the carrier tab, open the admin account menu and **Manage employees** to show the local accounts. Return to the dashboard to compare the same finalized block and independent organization identities.
 
 ### What is being demonstrated?
 
 * **Employee identity:** Each host authenticates its own users. An admin provisions accounts, dispatch plans trips, a facility reporter files observations, and a reviewer reads records. The prototype checks roles and facilities in the API. No employee needs a blockchain key to file a gate report.
+* **Shift notes:** Use **Facility reports → Record milestone → Description** as a reporter or dispatcher. Choose **Damage reported** to describe a defect. Gate reports and corrections also accept descriptions. Notes stay local. The `rail-desk` account can record carrier milestones. Compare the depot’s seal inspection notes on `MSCU1234568` with the carrier’s collection suspension.
 * **Organization attestation:** The host signs an export with its own report key. The importing organization checks the signature and directory. Reporting an event and transferring custody are separate actions.
-* **On-chain authority:** The connected EVM account must be the authorized party for the operation. In practice an organization can designate a wallet and control its use. Local logins have no automatic wallet assignment or signing rights. The seeded registry uses disposable role wallets.
+* **On-chain authority:** The server uses a dedicated authority wallet for adjudication and records the requesting employee in the local database. Only the `adjudicator` role can ask it to qualify, resolve or reinspect. The contract still checks whether the wallet is a valid authority. Other registry wallet actions still use the relevant party’s connected wallet.
 * **Two local network setups:** `just demo-sim` models three ports inside each API and supports experimentation with reputation and changing membership through the separate simulator harness. `just demo` runs four fixed-member validators with independent keys and vote locks in separate containers. The two APIs consult different validators and verify certificates independently. Routine and Transfer require at least three signatures; Critical requires four. Both setups use Anvil for EVM execution on one machine.
 
 ### Optional preparation tools
+
+`just accounts` lists the dashboard links, seeded logins, local RPC URL and authority address. The shared password applies only to seeded accounts in disposable presentation environments. Keep the services on loopback. New employee invitations still generate individual passwords.
+
+Outside the presentation, an organization can opt in by setting `ORG_AUTHORITY_KEY_FILE` to a protected file containing its dedicated EVM signing key and `ORG_AUTHORITY_CHAIN_ID` to the expected decimal chain ID. The key is separate from the organization’s report-signing key. Fund the wallet on the intended network and grant it port authority in the registry. Use the wallet exclusively through this service; replicas must share the organization database to coordinate submissions. Leave the key setting unset on hosts that do not act as a port authority.
 
 `just network` compares both running applications' finality snapshots. `just results` formats the saved measurements without starting Docker. `just simulate` summarizes fresh fault scenarios. `just evaluate` and `just arrivals` regenerate detailed experimental output. None of these commands is part of the employee walkthrough.
 

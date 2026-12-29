@@ -58,5 +58,11 @@ export function portState(c: CustodyHistoryView, t?: Terms) {
       default: return c.pendingRecipient ? 'Incoming custodian: accept handover.' : 'Custodian: record vessel arrival.'
     }
   }
-  return { stage, cycle, open, qualified, incidents, next: guidance() }
+  const blocked = !!(open.size || c.lifecycle?.held || stage?.type === 'port-inspection-failed')
+  const status = c.lifecycle?.retired ? 'Retired' : c.lifecycle?.held ? 'On hold' : open.size ? 'Case open' :
+    stage?.type === 'port-inspection-failed' ? 'Inspection failed' :
+    stage?.type === 'port-cycle-closed' ? 'Cycle closed' :
+    c.pendingRecipient ? 'Handover pending' : stage?.type === 'port-storage' ? 'In storage' :
+    stage ? 'Port cycle active' : 'Registered'
+  return { stage, cycle, open, qualified, incidents, blocked, status, next: guidance() }
 }

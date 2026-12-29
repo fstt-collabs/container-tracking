@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Check, Copy } from 'lucide-react'
 import { Button } from './components/ui/button'
 import { Textarea } from './components/ui/textarea'
 import { EntryForm, SaveForm, type Saved } from './SaveForm'
@@ -9,8 +10,10 @@ export function SharedGateExport({ access, path, kind }: { access: Access; path:
   const [envelope, setEnvelope] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [copied, setCopied] = useState(false)
   async function prepare() {
     setPending(true)
+    setCopied(false)
     setError('')
     setEnvelope('')
     try {
@@ -28,7 +31,19 @@ export function SharedGateExport({ access, path, kind }: { access: Access; path:
       <p className="hint">Send this signed package to the partner organization. Employee identities and private notes stay here.</p>
       <Button variant="outline" disabled={pending} onClick={prepare}>Prepare report package</Button>
       {error && <p role="alert">{error}</p>}
-      {envelope && <label>Signed report package<Textarea readOnly value={envelope} onFocus={e => e.currentTarget.select()}/></label>}
+      {envelope && <>
+        <label>Signed report package<Textarea className="max-h-32 font-mono text-xs" readOnly value={envelope} onFocus={e => e.currentTarget.select()}/></label>
+        <Button onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(envelope)
+            setCopied(true)
+            setError('')
+          } catch {
+            setCopied(false)
+            setError('Select the signed package above and copy it manually.')
+          }
+        }}>{copied ? <><Check/>Package copied</> : <><Copy/>Copy package</>}</Button>
+      </>}
     </div>
   </EntryForm>
 }
@@ -48,7 +63,7 @@ export function SharedGateImport({ access, path, onSaved, reload }: {
       await pilotRequest(access, path, signal, envelope)
       return ''
     }}>
-      <label>Signed report package<Textarea name="envelope" required maxLength={16 * 1024}/></label>
+      <label>Signed report package<Textarea className="max-h-40 font-mono text-xs" placeholder="Paste the complete package from the sending organization" name="envelope" required maxLength={16 * 1024}/></label>
     </SaveForm>
   </EntryForm>
 }

@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS gate_reports (
     FOREIGN KEY (corrects_report_id, movement_id, kind, facility_id, organization_id)
         REFERENCES gate_reports (id, movement_id, kind, facility_id, organization_id)
 );
+ALTER TABLE gate_reports ADD COLUMN IF NOT EXISTS details text;
 CREATE INDEX IF NOT EXISTS reports_by_movement ON gate_reports (movement_id, id);
 CREATE UNIQUE INDEX IF NOT EXISTS one_gate_original
     ON gate_reports (movement_id, kind) WHERE corrects_report_id IS NULL;

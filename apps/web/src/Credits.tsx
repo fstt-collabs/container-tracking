@@ -66,13 +66,15 @@ export function Credits({ id }: { id: string }) {
   return <Dialog onOpenChange={open => { if (open && !busy) { setStatus(''); setError(''); setHash('') } }}>
     <DialogTrigger asChild><Button variant="outline"><Coins/>Credits</Button></DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto">
-      <DialogHeader><DialogTitle>Logistics credits</DialogTitle>
-        <DialogDescription>Each issuer can reward one contribution per container. Redeem 1 PLCR once for a right on this container. Employee permissions stay separate.</DialogDescription>
+      <DialogHeader icon={Coins}><DialogTitle>Logistics credits</DialogTitle>
+        <DialogDescription>Manage PLCR for this container using your connected wallet.</DialogDescription>
       </DialogHeader>
       <fieldset disabled={busy} className="grid gap-3">
         <Button variant="outline" onClick={() => request('read')}>Check balance and right</Button>
+        <p className="hint border-t pt-4">Each issuer can reward one contribution per container.</p>
         <label>Contributor wallet<Input value={recipient} onChange={e => setRecipient(e.target.value.trim())} placeholder="0x…"/></label>
         <Button onClick={() => request('reward')}>Reward 1 PLCR</Button>
+        <p className="hint border-t pt-4">Redeem 1 PLCR once per right. Employee access stays unchanged.</p>
         <Button variant="outline" onClick={() => request('tracking')}>Redeem for tracking</Button>
         <Button variant="outline" onClick={() => request('authorization')}>Redeem for authorization</Button>
       </fieldset>

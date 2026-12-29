@@ -147,7 +147,7 @@ func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 
 func (s *Store) validAssignment(a Assignment) bool {
 	switch a.Role {
-	case "dispatch", "reviewer":
+	case "dispatch", "reviewer", "adjudicator":
 		return a.Facility == ""
 	case "reporter":
 		return s.Owners[a.Facility] == s.ID
