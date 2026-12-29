@@ -23,6 +23,12 @@ The development credentials are set in `compose.yaml`, and the database port is 
 
 ## Open the workspace
 
+Initialize the pinned OpenZeppelin dependency before building, deploying, or testing the contracts:
+
+```sh
+git submodule update --init
+```
+
 Use **Reopen in Container** in VS Code, or start a shell:
 
 ```sh
@@ -70,6 +76,8 @@ The Compose recipes, such as `just up` and `just check`, run on the host.
    ```
 
 5. Click **Refresh registrations** in the web app. `/api/containers` serves the configured registry's PostgreSQL projection through the current finalized block.
+
+Registration also mints the container NFT to its owner. See [Logistics tokens](docs/logistics-tokens.md) for NFT ownership, logistics credits, and deployment on an existing local stack.
 
 ## Read one container
 

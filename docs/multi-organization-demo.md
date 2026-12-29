@@ -4,6 +4,8 @@ Run two independently hosted Portline instances against one Anvil chain and one 
 
 ## Run it
 
+From the repository root, run `git submodule update --init` before the first deployment.
+
 From `apps/web`, install dependencies with `npm ci`, then run `npm run demo:organizations`. The runner prints two loopback URLs and a fresh admin password for each instance. It deploys the registry and finalizes a sample container before printing the links. Press Ctrl+C to remove the disposable environment, including both databases.
 
 Both instances reuse the same API binary and static web build. The containers do not install dependencies or compile on startup. Docker caches the builds between runs; each run still starts with fresh organization databases and a fresh Anvil chain.
@@ -15,7 +17,7 @@ Both instances reuse the same API binary and static web build. The containers do
 
 For manual wallet actions, connect to the Anvil RPC shown by the runner (chain 31337). After the transaction, [advance finality](consensus.md#run-the-simulator) through the receipt block using **both** printed app URLs so both local projections catch up.
 
-Run `npx playwright install chromium` if the browser is missing, then `npm run test:organizations` to exercise the browser flow automatically, including account isolation, unauthorized and altered packages, corrections, account deactivation, and custody transfer after simulated finality. The original `npm run test:e2e` still runs the demo-token workflow.
+Run `npx playwright install chromium` if the browser is missing, then `npm run test:organizations` to exercise the browser flow automatically, including account isolation, unauthorized and altered packages, corrections, account deactivation, and custody and NFT ownership transfers after simulated finality. The original `npm run test:e2e` still runs the demo-token workflow.
 
 ## What is shared
 

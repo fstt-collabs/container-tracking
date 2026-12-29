@@ -150,7 +150,21 @@ async function verify({ depotURL, carrierURL, depot, carrier, registry, signal }
     for (const base of [depotURL, carrierURL]) {
       assert.equal((await api(base, detailPath)).custodian.toLowerCase(), registry.incoming.toLowerCase())
     }
-    console.log('Passed: isolated accounts, signed gate-out and corrections, revoked access, and shared finalized custody')
+
+    const priorOwner = registry.registrar.toLowerCase()
+    const newOwner = registry.outgoing.toLowerCase()
+    const ownership = await registry.send(
+      registry.registrar, 'transferFrom(address,address,uint256)', registry.registrar, registry.outgoing, BigInt(equipment).toString(),
+    )
+    assert.equal((await api(carrierURL, detailPath)).owner.toLowerCase(), priorOwner)
+    await Promise.all([depotURL, carrierURL].map(base => finalizeThrough(base, ownership.blockNumber, signal, { fresh: false })))
+    for (const base of [depotURL, carrierURL]) {
+      const detail = await api(base, detailPath)
+      assert.equal(detail.owner.toLowerCase(), newOwner)
+      assert.equal(detail.custodian.toLowerCase(), registry.incoming.toLowerCase())
+      assert.equal(detail.history.at(-1).type, 'OwnershipTransferred')
+    }
+    console.log('Passed: isolated accounts, signed gate-out and corrections, revoked access, and shared finalized custody and NFT ownership')
   } finally {
     await browser.close()
   }
