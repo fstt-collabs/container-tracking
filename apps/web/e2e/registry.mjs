@@ -7,6 +7,7 @@ const registryEvents = {
   'proposeCustodyTransfer(bytes32,address)': 'CustodyTransferProposed(bytes32,address,address)',
   'acceptCustodyTransfer(bytes32)': 'CustodyTransferAccepted(bytes32,address,address)',
   'transferFrom(address,address,uint256)': 'LifecycleChanged(bytes32,uint8,address)',
+  'setHold(bytes32,bool)': 'LifecycleChanged(bytes32,uint8,address)',
 }
 
 export async function deployRegistry(compose) {

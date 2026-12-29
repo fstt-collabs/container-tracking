@@ -1,6 +1,6 @@
-# Local consensus and contract execution
+# Local consensus simulation and contract execution
 
-Anvil runs the Solidity contract locally. The Go simulator decides which Anvil blocks the app treats as final.
+In the local Compose demos, Anvil executes the Solidity contract and the Go simulator models an entire network of port validators. For an organization running its own validator, use [the standalone validator and signed-certificate feed](validator.md).
 
 ## What each component does
 
@@ -18,19 +18,33 @@ Anvil executes wallet-signed transactions independently of the simulator. A succ
 
 ## Simulator behavior
 
-The local simulator identifies validators by port name. It does not use validator keys or signed votes.
+Each port name represents one institution and one validator in the simulator. Validators can vote once per round for a proposal that extends the last finalized block. Adaptive proposals bind the Anvil block, round, registry, mode, proposer, and any requested membership change. Votes for distinct proposals do not combine. The simulator applies approved membership changes after finalization.
 
-The simulator records explicit proposals and votes. Each active validator can vote once per round for a proposal that extends the last finalized block. A proposal binds the Anvil block to its round and optional membership change, so votes for different rounds or changes do not combine. More than two thirds of the active set must vote for the same proposal. The simulator records the finalizing quorum and applies an approved membership change starting with the next block.
+When a registry address is configured, Go fetches registry logs for the candidate's exact block hash and applies the strongest matching mode for the block:
 
-All virtual validators run inside the Go API process, with no per-validator containers. Each keeps its own received proposals, vote, and received votes. Casting a vote does not make it visible to other validators. Finality requires one validator to receive a quorum of matching votes; the certificate names that validator as its `observer`. The simulator then applies the decision to the whole simulation at once.
+| Mode | Evidence in the candidate | Required votes |
+| --- | --- | --- |
+| **Routine** | Registration, empty blocks, and other blocks without a stronger registry event | More than half the eligible weight. Each eligible port has weight `1 + floor(reputation / 20)`. Automatic mode selects an online eligible proposer with a weighted draw seeded by the finalized hash and round. |
+| **Transfer** | Custody proposals and acceptances, pickup authorizations, or ownership changes | At least `ceil(2N/3)` distinct eligible ports, with a minimum of two. The current and incoming custodians still authorize the handover separately through the contract. |
+| **Critical** | Hold placement or clearance, retirement, multiple proposed recipients for the same container in one block, or a validator membership change | The greater of `floor(2N/3) + 1` and `ceil(4N/5)` distinct eligible ports, with a minimum of two. |
+
+`N` includes offline members and excludes ports in quarantine. With the default three ports, Transfer needs two and Critical needs all three. A failed or inconsistent log lookup pauses finality rather than falling back to Routine. The no-registry configuration and historical certificates retain the original strict two-thirds policy. Disputes, incidents, and port-exit approvals will need their own registry events before the classifier can recognize them directly.
+
+### Reputation and quarantine
+
+Each port starts at 80 out of 100. The composite score weights reliability (25%), punctuality (20%), document compliance (20%), incident/behavior history (25%), and availability (10%). A good finding adds 2 to its criterion, a poor one subtracts 15, and severe behavior subtracts 50 and excludes the port for the next two finalized heights. Findings apply after a block finalizes, so vote weights and eligibility stay fixed while voting. The worst finding per criterion and port is kept across round retries. Removing and readmitting a port under the same ID preserves its reputation and quarantine history.
+
+The normal driver captures availability; the simulator records a severe finding when it rejects an attempt to vote for two proposals in one round. Experiment drivers can submit assessed reliability, timeliness, document, and incident findings through the simulator's `Observe` method. The app does not infer those criteria from employee reports or expose a public scoring endpoint. Quarantine expires after two more heights finalize, so a network with too few eligible ports to certify its next block can still stall.
+
+All virtual validators run inside the Go API process. Each keeps its own received proposals, vote, and received votes. Casting a vote does not make it visible to other validators. Finality requires one validator to receive a quorum of matching votes; the certificate names that validator as its `observer`. The simulator then applies the decision to the whole simulation at once. Votes are not signed or exchanged between organizations' app instances. This models BFT-style quorums inside one simulation; it is not a distributed BFT protocol.
 
 The API's normal round driver delivers proposals and votes immediately to online validators. Simulator tests can schedule individual deliveries deterministically to model delays and partitions. If votes split, a quorum can acknowledge a timeout to advance the round at the same height. The simulator discards abandoned votes and rejects late votes from the old round. Without a quorum, the round stays paused.
 
 Round changes assume synchronized state inside the Go process: the simulator knows whether the old round already finalized before it accepts a timeout. This is not a network-level view-change protocol. Independent nodes would need authenticated messages and a way to reconcile what each node observed before changing rounds.
 
-PostgreSQL keeps a certificate for each finalized block, keyed by genesis hash and height. The API replays those certificates on startup to restore finality and membership. Availability, in-flight votes, and unfinished rounds reset on restart. If Anvil rolls back a previously finalized block, the API discards certificates after the last matching block and rebuilds the contract projection. A change of genesis starts a separate journal. Keep the original seed set for an existing journal. The default is `north-port,south-port,west-port`; set `CONSENSUS_SEED_PORTS` in the API environment to override it for a new chain.
+PostgreSQL keeps a certificate for each finalized block, keyed by genesis hash and height. The API replays certificates on startup to restore finality, membership, reputation, and quarantine. Live online/offline status, pending findings, in-flight votes, and unfinished rounds reset on restart. If Anvil rolls back a previously finalized block, the API discards certificates after the last matching block and rebuilds the contract projection. A change of genesis starts a separate journal. Keep the original seed set for an existing journal. The default is `north-port,south-port,west-port`; set `CONSENSUS_SEED_PORTS` in the API environment to override it for a new chain.
 
-`GET /api/chain/verification` replays the stored certificates, checks their heights, parent links, quorum and membership, and compares each certified header with Anvil. Registry logs are accepted only for their certified block hash. The simulator trusts Anvil to execute the EVM and supply block headers and logs; it does not re-execute transactions or produce Ethereum finality proofs.
+`GET /api/finality` shows the last certificate's actual policy and the current per-port reputation. Its top-level `quorum` remains the original membership threshold for older clients. `GET /api/chain/verification` replays the journal and compares certified headers and adaptive classifications with Anvil. The simulator trusts Anvil to execute the EVM and supply block headers and logs; it does not re-execute transactions or produce Ethereum finality proofs.
 
 ## Run the simulator
 

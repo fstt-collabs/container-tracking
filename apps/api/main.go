@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"container-tracking/api/internal/movement"
 	"container-tracking/api/internal/organization"
 	"container-tracking/api/internal/registration"
+	"container-tracking/api/internal/validator"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -45,11 +47,38 @@ func main() {
 		ports[i] = strings.TrimSpace(port)
 	}
 	registry := strings.ToLower(strings.TrimSpace(os.Getenv("CONTAINER_REGISTRY_ADDRESS")))
-	ctx, cancel := context.WithTimeout(lifetime, 10*time.Second)
-	journal, err := consensus.OpenJournal(ctx, db)
-	cancel()
-	if err != nil {
-		log.Fatalf("initialize finality journal: %v", err)
+	worker := &httpapi.ChainWorker{Context: lifetime, Automatic: os.Getenv("CONSENSUS_MODE") != "manual"}
+	validatorURL, networkPath := os.Getenv("FINALITY_VALIDATOR_URL"), os.Getenv("FINALITY_NETWORK_CONFIG")
+	switch {
+	case validatorURL != "" && networkPath != "":
+		data, err := os.ReadFile(networkPath)
+		if err != nil {
+			log.Fatalf("read finality network config: %v", err)
+		}
+		var cfg validator.NetworkConfig
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			log.Fatalf("parse finality network config: %v", err)
+		}
+		network, err := validator.NewNetwork(cfg)
+		if err != nil {
+			log.Fatalf("configure finality network: %v", err)
+		}
+		worker.Validator, err = validator.NewFeed(network, validatorURL, client)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if worker.Validator.Registry() != registry {
+			log.Fatal("CONTAINER_REGISTRY_ADDRESS must match the finality network registry")
+		}
+	case validatorURL != "" || networkPath != "":
+		log.Fatal("set both FINALITY_VALIDATOR_URL and FINALITY_NETWORK_CONFIG")
+	default:
+		ctx, cancel := context.WithTimeout(lifetime, 10*time.Second)
+		worker.Journal, err = consensus.OpenJournal(ctx, db)
+		cancel()
+		if err != nil {
+			log.Fatalf("initialize finality journal: %v", err)
+		}
 	}
 	var pilot *httpapi.Pilot
 	if path := os.Getenv("ORG_DIRECTORY"); path != "" {
@@ -87,9 +116,8 @@ func main() {
 		pilot = &httpapi.Pilot{Store: store, Identities: identities}
 	}
 	server := &http.Server{
-		Addr: ":8080",
-		Handler: httpapi.NewRouter(client, rpcURL, ports, db.Ping, registry, registration.NewIndex(db), pilot,
-			&httpapi.ChainWorker{Context: lifetime, Journal: journal, Automatic: os.Getenv("CONSENSUS_MODE") != "manual"}),
+		Addr:              ":8080",
+		Handler:           httpapi.NewRouter(client, rpcURL, ports, db.Ping, registry, registration.NewIndex(db), pilot, worker),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() {

@@ -6,12 +6,14 @@ import (
 
 	"container-tracking/api/internal/consensus"
 	"container-tracking/api/internal/registration"
+	"container-tracking/api/internal/validator"
 )
 
 type ChainWorker struct {
 	Context   context.Context
 	Journal   *consensus.Journal
 	Automatic bool
+	Validator *validator.Feed
 }
 
 func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(context.Context) error, registry string, index *registration.Index, pilot *Pilot, worker *ChainWorker) *http.ServeMux {
@@ -27,8 +29,10 @@ func NewRouter(client *http.Client, rpcURL string, seeds []string, pingDB func(c
 	router.HandleFunc("POST /api/containers/{equipmentId}/transaction", prepareTransaction(registry))
 	if worker != nil {
 		finality.journal = worker.Journal
+		finality.registry = registry
+		finality.validatorFeed = worker.Validator
 		router.HandleFunc("GET /api/chain/verification", finality.verify)
-		go finality.run(worker.Context, registry, index, worker.Automatic)
+		go finality.run(worker.Context, registry, index, worker.Automatic && worker.Validator == nil)
 	}
 	if pilot != nil {
 		pilot.routes(router, finality, registry, index)

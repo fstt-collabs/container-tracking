@@ -1,6 +1,6 @@
 # Multi-organization traceability demo
 
-Run two independently hosted Portline instances against one Anvil chain and one `ContainerRegistry`. Each organization has its own PostgreSQL database, employee accounts, and report signing key. The shared directory identifies approved organizations, their facilities, and their public report keys. An account in one instance cannot sign into the other.
+Run two independently hosted Portline instances against one Anvil chain and one `ContainerRegistry`. Each organization has its own PostgreSQL database, employee accounts, and report signing key. The shared directory identifies approved organizations, their facilities, and their public report keys. An account in one instance cannot sign into the other. This demo uses the local simulator; to run actual validator processes and configure the apps to read their signed certificates, see [Standalone validator](validator.md).
 
 ## Run it
 
