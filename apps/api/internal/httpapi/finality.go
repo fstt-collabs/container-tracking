@@ -15,19 +15,24 @@ import (
 
 	"container-tracking/api/internal/consensus"
 	"container-tracking/api/internal/registration"
+	"container-tracking/api/internal/validator"
 )
 
 type finalityAPI struct {
-	mu         sync.Mutex
-	client     *http.Client
-	rpcURL     string
-	seeds      []string
-	sim        *consensus.Simulator
-	journal    *consensus.Journal
-	genesis    consensus.Block
-	hashes     map[uint64]string
-	projected  consensus.Block
-	containers []registration.Container
+	mu            sync.Mutex
+	client        *http.Client
+	rpcURL        string
+	registry      string
+	seeds         []string
+	sim           *consensus.Simulator
+	journal       *consensus.Journal
+	genesis       consensus.Block
+	hashes        map[uint64]string
+	projected     consensus.Block
+	containers    []registration.Container
+	validatorFeed *validator.Feed
+	validatorTip  consensus.Block
+	validatorCert *validator.Certificate
 }
 
 func (a *finalityAPI) block(ctx context.Context, height string) (*consensus.Block, error) {
@@ -69,13 +74,16 @@ func (a *finalityAPI) block(ctx context.Context, height string) (*consensus.Bloc
 	}
 	number, err := strconv.ParseUint(strings.TrimPrefix(reply.Result.Number, "0x"), 16, 64)
 	if err != nil || fmt.Sprintf("0x%x", number) != height || reply.Result.Hash == "" ||
-		(a.journal != nil && (!isHexWord(reply.Result.Hash, 32) || !isHexWord(reply.Result.ParentHash, 32))) {
+		((a.journal != nil || a.validatorFeed != nil) && (!isHexWord(reply.Result.Hash, 32) || !isHexWord(reply.Result.ParentHash, 32))) {
 		return nil, errors.New("invalid block returned by Anvil")
 	}
 	return &consensus.Block{Height: number, Hash: strings.ToLower(reply.Result.Hash), Parent: strings.ToLower(reply.Result.ParentHash)}, nil
 }
 
 func (a *finalityAPI) sync(ctx context.Context) error {
+	if a.validatorFeed != nil {
+		return a.syncValidator(ctx)
+	}
 	if a.sim != nil {
 		last := a.sim.Finalized()
 		block, err := a.block(ctx, fmt.Sprintf("0x%x", last.Height))
@@ -106,6 +114,10 @@ func (a *finalityAPI) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.validatorFeed != nil {
+		a.validatorStatus(w, r)
+		return
+	}
 	if err := a.sync(r.Context()); err != nil {
 		finalityError(w, http.StatusServiceUnavailable, err)
 		return
@@ -119,6 +131,10 @@ func (a *finalityAPI) handle(w http.ResponseWriter, r *http.Request) {
 			Change   *consensus.Change
 		}
 		if !decodeFinalityInput(w, r, &input) {
+			return
+		}
+		if input.Proposer == "" {
+			finalityError(w, http.StatusBadRequest, errors.New("proposer is required"))
 			return
 		}
 		result, err := a.runRound(r.Context(), input.Proposer, input.Change)
@@ -179,7 +195,8 @@ func (a *finalityAPI) handle(w http.ResponseWriter, r *http.Request) {
 		Round       uint64                 `json:"round"`
 		Outcome     string                 `json:"outcome,omitempty"`
 		Certificate *consensus.Certificate `json:"certificate,omitempty"`
-	}{a.sim.Finalized(), a.sim.Ports(), a.sim.Quorum(), a.sim.CurrentRound(), outcome, a.sim.Certificate()})
+		Reputation  []consensus.Reputation `json:"reputation"`
+	}{a.sim.Finalized(), a.sim.Ports(), a.sim.Quorum(), a.sim.CurrentRound(), outcome, a.sim.Certificate(), a.sim.Reputation()})
 }
 
 func decodeFinalityInput(w http.ResponseWriter, r *http.Request, dest any) bool {

@@ -3,11 +3,15 @@
 pragma solidity ^0.8.24;
 
 import {ContainerRegistry} from "../src/ContainerRegistry.sol";
+import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
+import {IERC721Metadata} from "@openzeppelin/contracts/token/ERC721/extensions/IERC721Metadata.sol";
+import {IERC721Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
 interface Vm {
     function prank(address msgSender) external;
 
     function expectRevert(bytes4 revertData) external;
+    function expectRevert(bytes calldata revertData) external;
 
     function expectEmit(
         bool checkTopic1,
@@ -32,6 +36,7 @@ contract ContainerRegistryTest {
     address constant UNAUTHORIZED = address(5);
 
     bytes32 constant EQUIPMENT_ID = "CONTAINER-1";
+    uint256 constant TOKEN_ID = uint256(EQUIPMENT_ID);
 
     event CustodyTransferProposed(
         bytes32 indexed equipmentId,
@@ -44,6 +49,7 @@ contract ContainerRegistryTest {
         address indexed outgoingCustodian,
         address indexed incomingCustodian
     );
+    event LifecycleChanged(bytes32 indexed equipmentId, ContainerRegistry.Action indexed action, address indexed party);
 
     function setUp() public {
         registry = new ContainerRegistry();
@@ -62,6 +68,54 @@ contract ContainerRegistryTest {
         require(owner == OWNER, "wrong owner");
         require(custodian == CUSTODIAN_A, "wrong custodian");
         require(pendingCustodian == address(0), "pending should be empty");
+        require(registry.ownerOf(TOKEN_ID) == OWNER && registry.balanceOf(OWNER) == 1, "NFT not minted");
+        require(registry.supportsInterface(type(IERC721).interfaceId), "ERC-721 not advertised");
+        require(registry.supportsInterface(type(IERC721Metadata).interfaceId), "ERC-721 metadata not advertised");
+    }
+
+    function testTokenMetadataChangesWithOperationalStatus() public {
+        string memory active = registry.tokenURI(TOKEN_ID);
+        require(bytes(active).length > 29, "missing metadata");
+        VM.prank(OWNER);
+        registry.setHold(EQUIPMENT_ID, true);
+        string memory held = registry.tokenURI(TOKEN_ID);
+        require(keccak256(bytes(active)) != keccak256(bytes(held)), "hold did not change metadata");
+    }
+
+    function testApprovedNFTTransferUpdatesRegistryAndLeavesCustodyIntact() public {
+        VM.prank(CUSTODIAN_A);
+        registry.proposeCustodyTransfer(EQUIPMENT_ID, CUSTODIAN_B);
+        VM.prank(OWNER);
+        registry.approve(UNAUTHORIZED, TOKEN_ID);
+
+        VM.prank(UNAUTHORIZED);
+        VM.expectRevert(ContainerRegistry.Unauthorized.selector);
+        registry.setHold(EQUIPMENT_ID, true);
+
+        VM.expectEmit(true, true, true, true, address(registry));
+        emit LifecycleChanged(EQUIPMENT_ID, ContainerRegistry.Action.OwnershipTransferred, CUSTODIAN_C);
+        VM.prank(UNAUTHORIZED);
+        registry.safeTransferFrom(OWNER, CUSTODIAN_C, TOKEN_ID);
+
+        (address owner, address custodian, address pending) = registry.containers(EQUIPMENT_ID);
+        require(owner == CUSTODIAN_C && registry.ownerOf(TOKEN_ID) == CUSTODIAN_C, "owner mismatch");
+        require(registry.getApproved(TOKEN_ID) == address(0), "approval did not clear");
+        require(custodian == CUSTODIAN_A && pending == CUSTODIAN_B, "custody changed");
+    }
+
+    function testRetiredNFTStillExistsButCannotTransferThroughERC721() public {
+        VM.prank(OWNER);
+        registry.retire(EQUIPMENT_ID);
+        require(registry.ownerOf(TOKEN_ID) == OWNER, "retirement removed NFT");
+        VM.prank(OWNER);
+        VM.expectRevert(ContainerRegistry.InactiveContainer.selector);
+        registry.transferFrom(OWNER, CUSTODIAN_C, TOKEN_ID);
+    }
+
+    function testUnregisteredEquipmentDoesNotHaveNFTMetadata() public {
+        uint256 unknownTokenId = uint256(bytes32("UNKNOWN"));
+        VM.expectRevert(abi.encodeWithSelector(IERC721Errors.ERC721NonexistentToken.selector, unknownTokenId));
+        registry.tokenURI(unknownTokenId);
     }
 
     function testDuplicateRegistrationReverts() public {

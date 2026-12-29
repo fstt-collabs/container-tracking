@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"container-tracking/api/internal/chainrpc"
 	"container-tracking/api/internal/consensus"
 	"container-tracking/api/internal/registration"
 )
@@ -77,7 +78,31 @@ func (a *finalityAPI) runRound(ctx context.Context, proposer string, change *con
 	if next.Parent != a.sim.Finalized().Hash {
 		return "", errors.New("Anvil candidate does not extend the finalized tip")
 	}
-	finalized, err := a.sim.Round(*next, proposer, change)
+	proposal := consensus.Proposal{Block: *next, Round: a.sim.CurrentRound()}
+	if change != nil {
+		if change.Port == "" {
+			return "", invalidRound{errors.New("membership change requires a port")}
+		}
+		proposal.Change = *change
+	}
+	if isHexWord(a.registry, 20) {
+		proposal.Registry = a.registry
+		rpc := chainrpc.Client{HTTP: a.client, URL: a.rpcURL}
+		proposal.Mode, err = rpc.Classify(ctx, *next, proposal.Registry, proposal.Change)
+		if err != nil {
+			return "", err
+		}
+	}
+	if proposer == "" {
+		proposer = a.sim.ChooseProposer(proposal.Mode)
+		if proposer == "" {
+			return "no_quorum", nil
+		}
+	}
+	if proposal.Mode != consensus.Legacy {
+		proposal.Proposer = proposer
+	}
+	finalized, err := a.sim.RunProposal(proposer, proposal)
 	if err != nil {
 		return "", invalidRound{err}
 	}
@@ -145,13 +170,9 @@ func (a *finalityAPI) autoRound(ctx context.Context, automatic bool) (string, er
 	if err := a.sync(ctx); err != nil || !automatic {
 		return "", err
 	}
-	online := a.sim.OnlinePorts()
-	if len(online) < a.sim.Quorum() {
-		return "no_quorum", nil
-	}
-	outcome, err := a.runRound(ctx, online[0], nil)
+	outcome, err := a.runRound(ctx, "", nil)
 	if err == nil && outcome == "no_quorum" {
-		_, err = a.sim.AdvanceRound(a.sim.Finalized().Height+1, a.sim.CurrentRound(), online)
+		_, err = a.sim.AdvanceRound(a.sim.Finalized().Height+1, a.sim.CurrentRound(), a.sim.OnlinePorts())
 	}
 	return outcome, err
 }
@@ -161,6 +182,10 @@ func (a *finalityAPI) verify(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.validatorFeed != nil {
+		a.validatorStatus(w, r)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
 	if err := a.sync(ctx); err != nil {
@@ -184,6 +209,18 @@ func (a *finalityAPI) verify(w http.ResponseWriter, r *http.Request) {
 		canonical, err = a.block(ctx, fmt.Sprintf("0x%x", expected.Height))
 		if err == nil && (canonical == nil || *canonical != expected) {
 			err = fmt.Errorf("certificate at height %d does not match Anvil", expected.Height)
+		}
+		if err == nil && cert.Proposal.Mode != consensus.Legacy {
+			if !isHexWord(cert.Proposal.Registry, 20) {
+				err = fmt.Errorf("certificate at height %d is missing its registry", expected.Height)
+				break
+			}
+			var mode consensus.Mode
+			rpc := chainrpc.Client{HTTP: a.client, URL: a.rpcURL}
+			mode, err = rpc.Classify(ctx, expected, cert.Proposal.Registry, cert.Proposal.Change)
+			if err == nil && mode != cert.Proposal.Mode {
+				err = fmt.Errorf("certificate at height %d does not match registry event policy", expected.Height)
+			}
 		}
 	}
 	if err != nil {

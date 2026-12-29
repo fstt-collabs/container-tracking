@@ -3,6 +3,7 @@
 Run this walkthrough from the repository root with Docker Compose and Node.js 24 or later. The first run downloads the browser, Docker images and the Solidity compiler.
 
 ```sh
+git submodule update --init
 npm --prefix apps/web ci
 npm --prefix apps/web exec -- playwright install chromium --only-shell
 npm --prefix apps/web run test:e2e

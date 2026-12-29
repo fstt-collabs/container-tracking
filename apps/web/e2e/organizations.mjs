@@ -149,8 +149,33 @@ async function verify({ depotURL, carrierURL, depot, carrier, registry, signal }
     await Promise.all([depotURL, carrierURL].map(base => finalizeThrough(base, accepted.blockNumber, signal, { fresh: false })))
     for (const base of [depotURL, carrierURL]) {
       assert.equal((await api(base, detailPath)).custodian.toLowerCase(), registry.incoming.toLowerCase())
+      assert.equal((await api(base, '/finality')).certificate.policy.mode, 'transfer')
     }
-    console.log('Passed: isolated accounts, signed gate-out and corrections, revoked access, and shared finalized custody')
+
+    const priorOwner = registry.registrar.toLowerCase()
+    const newOwner = registry.outgoing.toLowerCase()
+    const ownership = await registry.send(
+      registry.registrar, 'transferFrom(address,address,uint256)', registry.registrar, registry.outgoing, BigInt(equipment).toString(),
+    )
+    assert.equal((await api(carrierURL, detailPath)).owner.toLowerCase(), priorOwner)
+    await Promise.all([depotURL, carrierURL].map(base => finalizeThrough(base, ownership.blockNumber, signal, { fresh: false })))
+    for (const base of [depotURL, carrierURL]) {
+      const detail = await api(base, detailPath)
+      assert.equal(detail.owner.toLowerCase(), newOwner)
+      assert.equal(detail.custodian.toLowerCase(), registry.incoming.toLowerCase())
+      assert.equal(detail.history.at(-1).type, 'OwnershipTransferred')
+    }
+
+    const hold = await registry.send(registry.outgoing, 'setHold(bytes32,bool)', equipment, 'true')
+    await Promise.all([depotURL, carrierURL].map(base => finalizeThrough(base, hold.blockNumber, signal, { fresh: false })))
+    for (const base of [depotURL, carrierURL]) {
+      const { certificate } = await api(base, '/finality')
+      assert.equal(certificate.policy.mode, 'critical')
+      assert.equal(certificate.voters.length, certificate.validators.length)
+      assert.equal((await api(base, detailPath)).lifecycle.held, true)
+      assert.equal((await api(base, '/chain/verification')).verified, true)
+    }
+    console.log('Passed: isolated accounts, signed reports and corrections, finalized custody and NFT ownership, and Critical hold verification')
   } finally {
     await browser.close()
   }

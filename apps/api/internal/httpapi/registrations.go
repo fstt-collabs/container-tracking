@@ -15,16 +15,17 @@ import (
 	"strings"
 	"time"
 
+	"container-tracking/api/internal/chainrpc"
 	"container-tracking/api/internal/registration"
 )
 
 const (
 	registeredTopic = "0x1373f766daa8c6be8a921fed59479374b2bb43ef2bf348d18eccf8b2350afc8a"
 
-	proposedTopic = "0xe956e5026423c7bbb0d1ee11a719bec3d8f55cf02707258376a5b91de51df1ab"
+	proposedTopic = chainrpc.CustodyProposed
 
-	acceptedTopic  = "0x393edab35d9add7927ed83027d20df9dcd1b42e871f958fe1474f043bda8ae8d"
-	lifecycleTopic = "0xcd6b1deb1f4a005545566065e6def4371cc5828fb93a9c4f1e51014277efac2a"
+	acceptedTopic  = chainrpc.CustodyAccepted
+	lifecycleTopic = chainrpc.Lifecycle
 )
 
 type registrationLog struct {
@@ -82,14 +83,10 @@ func (a *finalityAPI) fetchLogs(
 		"jsonrpc": "2.0",
 		"id":      1,
 		"method":  "eth_getLogs",
-		"params": []any{
-			map[string]any{
-				"address":   address,
-				"fromBlock": "0x0",
-				"toBlock":   fmt.Sprintf("0x%x", height),
-				"topics":    []string{topic},
-			},
-		},
+		"params": []any{map[string]any{
+			"address": address, "fromBlock": "0x0", "toBlock": fmt.Sprintf("0x%x", height),
+			"topics": []string{topic},
+		}},
 	})
 	if err != nil {
 		return nil, err
@@ -213,7 +210,7 @@ func (a *finalityAPI) registrationLogs(
 		if err != nil || uint64(block) > height {
 			return nil, nil, errors.New("event is outside the finalized range")
 		}
-		if a.journal != nil && !strings.EqualFold(a.hashes[uint64(block)], entry.BlockHash) {
+		if a.hashes != nil && !strings.EqualFold(a.hashes[uint64(block)], entry.BlockHash) {
 			return nil, nil, errors.New("event block hash does not match certified chain")
 		}
 
@@ -410,8 +407,8 @@ func (a *finalityAPI) refreshRegistrations(ctx context.Context, address string, 
 	if err := a.sync(ctx); err != nil {
 		return 0, nil, err
 	}
-	finalized := a.sim.Finalized()
-	if a.journal != nil && a.projected == finalized {
+	finalized := a.finalized()
+	if a.hashes != nil && a.projected == finalized {
 		return finalized.Height, a.containers, nil
 	}
 	containers, events, err := a.registrationLogs(ctx, address, finalized.Height)
@@ -427,7 +424,7 @@ func (a *finalityAPI) refreshRegistrations(ctx context.Context, address string, 
 		log.Printf("index custody projection: %v", err)
 		return 0, nil, errors.New("custody projection unavailable")
 	}
-	if a.journal != nil {
+	if a.hashes != nil {
 		a.projected, a.containers = finalized, indexed
 	}
 	return finalized.Height, indexed, nil
